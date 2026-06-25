@@ -1113,8 +1113,9 @@
             <i data-lucide="alert-triangle" class="w-5 h-5" aria-hidden="true"></i>
           </div>
           <div class="metric">
+            <span class="metric-unit" id="hitsSymbol"></span>
             <span class="metric-main warn" id="hitsVal">0</span>
-            <span class="metric-unit" data-i18n="times">次</span>
+            <span class="metric-unit" id="hitsUnit" data-i18n="times">次</span>
           </div>
           <div class="metric-note" data-i18n="hitsNote">Primary 使用率达到 99%+</div>
         </article>
@@ -1214,18 +1215,25 @@
         savings: '累计节约成本',
         savingsNote: '对比 API 估算成本',
         tokens: '总处理 Tokens',
+        apiCost: 'API 估算成本',
+        apiCostNote: '按 Claude 模型和缓存 token 估算',
+        avgDailyCost: '平均每日成本',
+        avgDailyCostNote: '按报告时间范围估算',
         limitAvg: '限额估算均值',
         limitNote: '按 Primary 5H 窗口估算',
         hits: '限额耗尽次数',
         hitsNote: 'Primary 使用率达到 99%+',
         quotaUnavailable: 'Claude Code 日志不包含 Primary 配额信号',
         times: '次',
+        perDay: '/日',
         barTitle: '每日消耗走势',
         barCaption: '按天聚合 Input / Output tokens',
         areaTitle: '累计节省成本增长',
         areaCaption: 'API 估算成本减订阅成本',
         radarTitle: '24 小时编码作息',
         radarCaption: '按小时聚合 token 活动',
+        costTrendTitle: '每日 API 成本趋势',
+        costTrendCaption: '按天聚合 Claude Code 估算成本',
         scatterTitle: 'Primary 额度时间线',
         scatterCaption: '每 5 分钟重采样，支持缩放',
         pricingDisclaimer: '订阅价格受区域、汇率和平台政策影响；本页仅用于本地估算。',
@@ -1270,18 +1278,25 @@
         savings: 'Cumulative savings',
         savingsNote: 'Compared with estimated API cost',
         tokens: 'Total processed tokens',
+        apiCost: 'Estimated API cost',
+        apiCostNote: 'Estimated from Claude model and cache tokens',
+        avgDailyCost: 'Average daily cost',
+        avgDailyCostNote: 'Estimated over the report date range',
         limitAvg: 'Estimated limit average',
         limitNote: 'Estimated from Primary 5H windows',
         hits: 'Limit depleted count',
         hitsNote: 'Primary usage reached 99%+',
         quotaUnavailable: 'Claude Code logs do not include Primary quota signals',
         times: 'times',
+        perDay: '/day',
         barTitle: 'Daily usage trend',
         barCaption: 'Daily Input / Output token totals',
         areaTitle: 'Cumulative savings growth',
         areaCaption: 'Estimated API cost minus subscription cost',
         radarTitle: '24-hour coding pattern',
         radarCaption: 'Hourly token activity',
+        costTrendTitle: 'Daily API cost trend',
+        costTrendCaption: 'Daily Claude Code estimated cost totals',
         scatterTitle: 'Primary limit timeline',
         scatterCaption: '5-minute resampling, zoomable',
         pricingDisclaimer: 'Subscription prices vary by region, exchange rate, and platform policy; this page is a local estimate only.',
@@ -1703,6 +1718,12 @@
       }
     }
 
+    function setDataI18nText(key, value) {
+      document.querySelectorAll(`[data-i18n="${key}"]`).forEach((node) => {
+        node.textContent = value;
+      });
+    }
+
     function setGlobalControlOptions() {
       setMirroredOptions(globalControlGroups.region, Object.entries(getRegionalPricingTable()).map(([value, data]) => ({
         value,
@@ -2074,6 +2095,10 @@
       });
     }
 
+    function getCostTrendSeries(dates, dailyData, currency) {
+      return dates.map((date) => Math.max(0, dailyData[date].costUsd || 0) * currency.rate);
+    }
+
     function getScatterSeries() {
       const buckets = {};
       const windowMs = 5 * 60 * 1000;
@@ -2171,15 +2196,15 @@
       });
     }
 
-    function updateQuotaMetricLabels() {
+    function updateSourceSpecificMetricLabels() {
       const text = i18n[currentLang];
-      const quotaSignalsAvailable = hasQuotaSignals();
-      document.querySelectorAll('[data-i18n="limitNote"]').forEach((node) => {
-        node.textContent = quotaSignalsAvailable ? text.limitNote : text.quotaUnavailable;
-      });
-      document.querySelectorAll('[data-i18n="hitsNote"]').forEach((node) => {
-        node.textContent = quotaSignalsAvailable ? text.hitsNote : text.quotaUnavailable;
-      });
+      const claudeCode = isClaudeCodeSource();
+      setDataI18nText('limitAvg', claudeCode ? text.apiCost : text.limitAvg);
+      setDataI18nText('limitNote', claudeCode ? text.apiCostNote : text.limitNote);
+      setDataI18nText('hits', claudeCode ? text.avgDailyCost : text.hits);
+      setDataI18nText('hitsNote', claudeCode ? text.avgDailyCostNote : text.hitsNote);
+      setDataI18nText('scatterTitle', claudeCode ? text.costTrendTitle : text.scatterTitle);
+      setDataI18nText('scatterCaption', claudeCode ? text.costTrendCaption : text.scatterCaption);
     }
 
     function updateMetrics(state) {
@@ -2192,18 +2217,57 @@
       const subCostUsd = getPlanCostUSD(currentPlan) * monthsActive;
       const savings = Math.max(0, state.totals.costUsd - subCostUsd) * currency.rate;
       const limitStats = getLimitStats(state.primaryWindows);
+      const claudeCode = isClaudeCodeSource();
       const quotaSignalsAvailable = hasQuotaSignals();
+      const avgDailyCost = (state.totals.costUsd / daysActive) * currency.rate;
 
       $('currencySymbol').textContent = currency.symbol;
       $('savingsVal').textContent = formatCurrencyValue(savings);
       $('tokensVal').textContent = formatCompactNumber(summary.totalTokens || state.totals.input + state.totals.output);
       $('tokenSplit').textContent = `${i18n[currentLang].inputShort} ${formatCompactNumber(summary.inputTokens || state.totals.input)} / ${i18n[currentLang].outputShort} ${formatCompactNumber(summary.outputTokens || state.totals.output)}`;
-      $('limitSymbol').textContent = quotaSignalsAvailable ? currency.symbol : '';
-      $('limitVal').textContent = quotaSignalsAvailable ? formatCurrencyValue(limitStats.avgLimitUsd * currency.rate) : '--';
-      $('hitsVal').textContent = quotaSignalsAvailable ? formatPlainNumber(limitStats.hits) : '--';
-      updateQuotaMetricLabels();
+      $('limitSymbol').textContent = (claudeCode || quotaSignalsAvailable) ? currency.symbol : '';
+      $('limitVal').textContent = claudeCode
+        ? formatCurrencyValue(state.totals.costUsd * currency.rate)
+        : (quotaSignalsAvailable ? formatCurrencyValue(limitStats.avgLimitUsd * currency.rate) : '--');
+      $('hitsSymbol').textContent = claudeCode ? currency.symbol : '';
+      $('hitsVal').textContent = claudeCode
+        ? formatCurrencyValue(avgDailyCost)
+        : (quotaSignalsAvailable ? formatPlainNumber(limitStats.hits) : '--');
+      $('hitsUnit').textContent = claudeCode ? i18n[currentLang].perDay : i18n[currentLang].times;
+      updateSourceSpecificMetricLabels();
 
       return { daysActive, subCostUsd };
+    }
+
+    function updateCostTrendChart({ dates, dailyData, currency, style, text }) {
+      const costSeries = getCostTrendSeries(dates, dailyData, currency);
+      $('scatterChart')?.setAttribute('aria-label', text.costTrendTitle);
+
+      charts.scatter.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          valueFormatter: (value) => `${currency.symbol}${formatCurrencyValue(value)}`
+        },
+        grid: { top: 28, right: 24, bottom: 40, left: 72 },
+        xAxis: { type: 'category', boundaryGap: false, data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => `${currency.symbol}${formatCompactNumber(value)}` }
+        },
+        series: [{
+          name: text.apiCost,
+          type: 'line',
+          smooth: true,
+          symbolSize: 5,
+          lineStyle: { width: 3, color: '#fb7185' },
+          itemStyle: { color: '#fb7185' },
+          areaStyle: { color: 'rgba(251, 113, 133, 0.12)' },
+          data: costSeries
+        }]
+      }, true);
     }
 
     function updateCharts(state, finance) {
@@ -2323,6 +2387,12 @@
         series: radarSeries
       }, true);
 
+      if (isClaudeCodeSource()) {
+        updateCostTrendChart({ dates, dailyData: state.dailyData, currency, style, text });
+        return;
+      }
+
+      $('scatterChart')?.setAttribute('aria-label', text.scatterTitle);
       charts.scatter.setOption({
         ...style,
         tooltip: {

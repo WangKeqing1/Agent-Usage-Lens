@@ -78,12 +78,17 @@ test('report updates source cards from report source type', () => {
   assert.match(html, /source-card-active/);
 });
 
-test('report uses Claude-specific plan options and marks quota metrics unavailable for Claude Code', () => {
+test('report uses Claude-specific plan options and replaces quota panels with cost views for Claude Code', () => {
   const html = fs.readFileSync('report.html', 'utf8');
 
   assert.match(html, /CLAUDE_PLANS/);
   assert.match(html, /claudePlanPro/);
   assert.match(html, /function isClaudeCodeSource/);
-  assert.match(html, /function hasQuotaSignals/);
-  assert.match(html, /quotaUnavailable/);
+  assert.match(html, /apiCost/);
+  assert.match(html, /avgDailyCost/);
+  assert.match(html, /costTrendTitle/);
+  assert.match(html, /id="hitsSymbol"/);
+  assert.match(html, /function updateSourceSpecificMetricLabels/);
+  assert.match(html, /function getCostTrendSeries/);
+  assert.match(html, /function updateCostTrendChart/);
 });
