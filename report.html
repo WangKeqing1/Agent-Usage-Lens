@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="./activity-utils.js"></script>
   <script src="./report-data.js"></script>
   <style>
     :root {
@@ -114,7 +115,7 @@
 
     .controls {
       display: grid;
-      grid-template-columns: repeat(6, minmax(140px, 1fr));
+      grid-template-columns: repeat(5, minmax(140px, 1fr));
       gap: 12px;
       padding: 14px;
       border: 1px solid var(--border);
@@ -262,6 +263,69 @@
       margin-bottom: 10px;
     }
 
+    .activity-panel-header {
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .activity-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .mini-control {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 132px;
+    }
+
+    .mini-control span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .mini-control select {
+      min-height: 38px;
+      font-size: 13px;
+    }
+
+    .icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .icon-button:hover:not(:disabled) {
+      border-color: rgba(103, 232, 249, 0.55);
+      color: var(--accent);
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .icon-button:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+    }
+
+    .icon-button:disabled,
+    select:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
     .panel-title {
       margin: 0;
       font-size: 15px;
@@ -388,10 +452,6 @@
           <span data-i18n="langLabel">语言</span>
           <select id="langSelect"></select>
         </label>
-        <label class="control" for="radarDateSelect">
-          <span data-i18n="activityDateLabel">作息日期</span>
-          <select id="radarDateSelect"></select>
-        </label>
       </section>
 
       <section class="empty-state" id="emptyState" role="status" hidden>
@@ -472,10 +532,26 @@
 
       <section class="grid-3">
         <article class="panel">
-          <div class="panel-header">
+          <div class="panel-header activity-panel-header">
             <div>
               <h2 class="panel-title" data-i18n="radarTitle">24 小时编码作息</h2>
               <p class="panel-caption" data-i18n="radarCaption">Hourly token distribution</p>
+            </div>
+            <div class="activity-tools" aria-label="Activity day controls">
+              <button class="icon-button" id="prevActivityDay" type="button" aria-label="Previous activity day" title="Previous activity day">
+                <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+              <label class="mini-control" for="radarDateSelect">
+                <span data-i18n="activityDateLabel">主日期</span>
+                <select id="radarDateSelect"></select>
+              </label>
+              <button class="icon-button" id="nextActivityDay" type="button" aria-label="Next activity day" title="Next activity day">
+                <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+              <label class="mini-control" for="compareDateSelect">
+                <span data-i18n="compareDateLabel">对比日期</span>
+                <select id="compareDateSelect"></select>
+              </label>
             </div>
           </div>
           <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
@@ -497,8 +573,10 @@
   </main>
 
   <script>
+    const activity = window.CodexActivity;
     const reportData = window.CODEX_REPORT_DATA || null;
     const rawEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+    const availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
 
     const i18n = {
       zh: {
@@ -510,7 +588,8 @@
         planLabel: '订阅方案',
         currencyLabel: '显示货币',
         langLabel: '语言',
-        activityDateLabel: '作息日期',
+        activityDateLabel: '主日期',
+        compareDateLabel: '对比日期',
         emptyTitle: '等待报告数据',
         missingData: '未找到 report-data.js。请先运行 node analyze.js，然后重新打开本页。',
         emptyData: '所选 Codex sessions 目录中没有找到 token usage 事件。',
@@ -539,6 +618,7 @@
         peakLimit: '极限峰值',
         used: '已使用',
         allTime: '全部时间',
+        noCompare: '不对比',
         generated: '生成',
         range: '范围',
         events: '事件',
@@ -557,7 +637,8 @@
         planLabel: 'Subscription',
         currencyLabel: 'Currency',
         langLabel: 'Language',
-        activityDateLabel: 'Activity date',
+        activityDateLabel: 'Main date',
+        compareDateLabel: 'Compare date',
         emptyTitle: 'Waiting for report data',
         missingData: 'report-data.js was not found. Run node analyze.js, then reopen this page.',
         emptyData: 'No token usage events were found in the selected Codex sessions directory.',
@@ -586,6 +667,7 @@
         peakLimit: 'Peak limit',
         used: 'Used',
         allTime: 'All time',
+        noCompare: 'No comparison',
         generated: 'Generated',
         range: 'Range',
         events: 'Events',
@@ -640,7 +722,8 @@
     let currentRegion = 'US';
     let currentPlatform = 'web';
     let currentPlan = detectPlan();
-    let currentRadarDate = 'all';
+    let currentRadarDate = availableActivityDates.at(-1) || 'all';
+    let currentCompareDate = 'none';
 
     const charts = {};
 
@@ -687,8 +770,7 @@
     }
 
     function formatDateKey(time) {
-      const date = new Date(time);
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return activity.formatDateKey(time);
     }
 
     function formatDateTime(value) {
@@ -747,7 +829,7 @@
     }
 
     function getAvailableDates() {
-      return Array.from(new Set(rawEvents.map((event) => formatDateKey(event[0])))).sort();
+      return availableActivityDates;
     }
 
     function updateMeta() {
@@ -795,9 +877,7 @@
         label: data.label[currentLang]
       })), currentLang);
 
-      setOptions($('radarDateSelect'), [{ value: 'all', label: i18n[currentLang].allTime }].concat(
-        dates.map((date) => ({ value: date, label: date }))
-      ), currentRadarDate);
+      setActivityDateOptions();
 
       $('regionSelect').addEventListener('change', (event) => {
         currentRegion = event.target.value;
@@ -834,6 +914,28 @@
 
       $('radarDateSelect').addEventListener('change', (event) => {
         currentRadarDate = event.target.value;
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('compareDateSelect').addEventListener('change', (event) => {
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, event.target.value);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('prevActivityDay').addEventListener('click', () => {
+        currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, -1);
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('nextActivityDay').addEventListener('click', () => {
+        currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, 1);
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
         updateDashboard();
       });
     }
@@ -848,9 +950,31 @@
         value,
         label: data.label[currentLang]
       })), currentLang);
+      setActivityDateOptions();
+    }
+
+    function setActivityDateOptions() {
+      const dates = getAvailableDates();
+      currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+
       setOptions($('radarDateSelect'), [{ value: 'all', label: i18n[currentLang].allTime }].concat(
-        getAvailableDates().map((date) => ({ value: date, label: date }))
+        dates.map((date) => ({ value: date, label: date }))
       ), currentRadarDate);
+
+      setOptions($('compareDateSelect'), [{ value: 'none', label: i18n[currentLang].noCompare }].concat(
+        dates.map((date) => ({ value: date, label: date }))
+      ), currentCompareDate);
+
+      const currentIndex = dates.indexOf(currentRadarDate);
+      const isAllTime = currentRadarDate === 'all';
+      $('prevActivityDay').disabled = isAllTime || currentIndex <= 0;
+      $('nextActivityDay').disabled = isAllTime || currentIndex === -1 || currentIndex >= dates.length - 1;
+      $('compareDateSelect').disabled = isAllTime;
+
+      $('prevActivityDay').setAttribute('aria-label', currentLang === 'zh' ? '上一天' : 'Previous day');
+      $('nextActivityDay').setAttribute('aria-label', currentLang === 'zh' ? '下一天' : 'Next day');
+      $('prevActivityDay').title = currentLang === 'zh' ? '上一天' : 'Previous day';
+      $('nextActivityDay').title = currentLang === 'zh' ? '下一天' : 'Next day';
     }
 
     function showEmptyState(message) {
@@ -864,7 +988,10 @@
     function calculateDashboardState() {
       const totals = { input: 0, output: 0, costUsd: 0 };
       const dailyData = {};
-      const hourlyTokens = new Array(24).fill(0);
+      const hourlyTokens = activity.buildHourlyTokens(rawEvents, currentRadarDate);
+      const compareHourlyTokens = currentCompareDate === 'none'
+        ? null
+        : activity.buildHourlyTokens(rawEvents, currentCompareDate);
       const primaryWindows = {};
 
       for (const event of rawEvents) {
@@ -879,11 +1006,6 @@
         dailyData[date].output += outputTokens || 0;
         dailyData[date].costUsd += costUsd || 0;
 
-        if (currentRadarDate === 'all' || currentRadarDate === date) {
-          const hour = new Date(time).getHours();
-          hourlyTokens[hour] += (inputTokens || 0) + (outputTokens || 0);
-        }
-
         if (primaryReset && primaryPercent !== null) {
           primaryWindows[primaryReset] ||= { costUsd: 0, minPercent: 100, maxPercent: 0 };
           primaryWindows[primaryReset].costUsd += costUsd || 0;
@@ -892,7 +1014,7 @@
         }
       }
 
-      return { totals, dailyData, hourlyTokens, primaryWindows };
+      return { totals, dailyData, hourlyTokens, compareHourlyTokens, primaryWindows };
     }
 
     function getLimitStats(primaryWindows) {
@@ -1062,8 +1184,49 @@
         }]
       });
 
+      const primaryActivityName = currentRadarDate === 'all' ? text.allTime : currentRadarDate;
+      const compareActivityName = currentCompareDate === 'none' ? null : currentCompareDate;
+      const radarSeries = [];
+      if (state.compareHourlyTokens) {
+        radarSeries.push({
+          name: compareActivityName,
+          type: 'bar',
+          data: state.compareHourlyTokens,
+          coordinateSystem: 'polar',
+          barGap: '-100%',
+          z: 1,
+          itemStyle: { color: 'rgba(192, 132, 252, 0.45)', borderRadius: 4 }
+        });
+      }
+      radarSeries.push({
+        name: primaryActivityName,
+        type: 'bar',
+        data: state.hourlyTokens,
+        coordinateSystem: 'polar',
+        barGap: state.compareHourlyTokens ? '-100%' : '30%',
+        z: 2,
+        itemStyle: { color: '#67e8f9', borderRadius: 4 }
+      });
+
       charts.radar.setOption({
         ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          formatter: (params) => {
+            const items = Array.isArray(params) ? params : [params];
+            const hour = items[0]?.axisValueLabel || items[0]?.name || '';
+            return [hour].concat(items.map((item) => {
+              return `${item.marker}${item.seriesName}: <b>${formatCompactNumber(item.value)}</b>`;
+            })).join('<br>');
+          }
+        },
+        legend: {
+          data: radarSeries.map((series) => series.name),
+          textStyle: { color: '#94a3b8' },
+          top: 0,
+          right: 0
+        },
         polar: { radius: ['18%', '82%'] },
         angleAxis: {
           type: 'category',
@@ -1078,13 +1241,8 @@
           axisLabel: { show: false },
           splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)' } }
         },
-        series: {
-          type: 'bar',
-          data: state.hourlyTokens,
-          coordinateSystem: 'polar',
-          itemStyle: { color: '#67e8f9', borderRadius: 4 }
-        }
-      });
+        series: radarSeries
+      }, true);
 
       charts.scatter.setOption({
         ...style,
