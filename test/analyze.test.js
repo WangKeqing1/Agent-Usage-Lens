@@ -7,6 +7,7 @@ const test = require('node:test');
 const {
   COST_PER_1M_INPUT,
   COST_PER_1M_OUTPUT,
+  DEFAULT_OUTPUT_PATH,
   buildReportData,
   findJsonlFiles,
   parseArgs,
@@ -42,17 +43,18 @@ function makeTokenEvent(overrides = {}) {
   });
 }
 
-test('parseTokenCountLine returns a compact event for valid token_count JSON', () => {
+test('parseTokenCountLine returns a named event for valid token_count JSON', () => {
   const event = parseTokenCountLine(makeTokenEvent());
 
-  assert.deepEqual(event, [
-    Date.parse('2026-06-25T02:00:00.000Z'),
-    1000000,
-    1000000,
-    COST_PER_1M_INPUT + COST_PER_1M_OUTPUT,
-    42,
-    1782359349
-  ]);
+  assert.deepEqual(event, {
+    timestamp: Date.parse('2026-06-25T02:00:00.000Z'),
+    source: 'codex',
+    inputTokens: 1000000,
+    outputTokens: 1000000,
+    estimatedApiCostUsd: COST_PER_1M_INPUT + COST_PER_1M_OUTPUT,
+    primaryUsedPercent: 42,
+    primaryResetsAt: 1782359349
+  });
 });
 
 test('parseTokenCountLine skips malformed and irrelevant lines', () => {
@@ -106,6 +108,7 @@ test('buildReportData sorts events and includes summary metadata', () => {
 
   assert.equal(report.generatedAt, '2026-06-25T03:00:00.000Z');
   assert.equal(report.sourceDir, 'C:\\Users\\Administrator\\.codex\\sessions');
+  assert.equal(report.sourceType, 'codex');
   assert.equal(report.pricing.inputPerMillionUsd, COST_PER_1M_INPUT);
   assert.equal(report.pricing.outputPerMillionUsd, COST_PER_1M_OUTPUT);
   assert.equal(report.summary.eventCount, 2);
@@ -127,9 +130,14 @@ test('serializeReportData emits a window assignment that can run in a browser', 
 });
 
 test('parseArgs supports defaults and explicit sessions/output/pretty options', () => {
-  assert.deepEqual(parseArgs(['--sessions', 'custom', '--output', 'data.js', '--pretty']), {
+  assert.deepEqual(parseArgs(['report', '--sessions', 'custom', '--output', 'report.html', '--pretty']), {
+    command: 'report',
     sessionsDir: 'custom',
-    outputPath: 'data.js',
-    pretty: true
+    outputPath: 'report.html',
+    pretty: true,
+    yes: false,
+    help: false
   });
+
+  assert.equal(parseArgs([]).outputPath, DEFAULT_OUTPUT_PATH);
 });

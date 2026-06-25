@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Codex Pro Analytics</title>
+  <title>Agent Usage Lens</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -299,6 +299,92 @@
       box-shadow: var(--shadow);
     }
 
+    .source-overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+      gap: 14px;
+    }
+
+    .source-summary-panel,
+    .usage-hint-panel,
+    .source-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .source-summary-panel,
+    .usage-hint-panel {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 0;
+      padding: 16px;
+    }
+
+    .panel-kicker {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .source-summary-panel h2,
+    .usage-hint-panel h2 {
+      margin: 4px 0;
+      font-size: 20px;
+    }
+
+    #sourcePath,
+    #primaryReset,
+    .privacy-notice,
+    .usage-hint-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    #sourcePath {
+      overflow-wrap: anywhere;
+    }
+
+    .privacy-notice,
+    .usage-hint-note {
+      max-width: 360px;
+    }
+
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .source-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 58px;
+      padding: 12px;
+      color: var(--muted);
+    }
+
+    .source-card-active {
+      border-color: rgba(103, 232, 249, 0.48);
+      color: var(--text);
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.12), rgba(129, 140, 248, 0.08)), var(--surface);
+    }
+
+    .source-card strong {
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .source-card[aria-disabled="true"] strong {
+      color: var(--quiet);
+    }
+
     .card {
       min-height: 136px;
       padding: 18px;
@@ -555,9 +641,16 @@
       }
 
       .topbar,
+      .source-overview,
+      .source-grid,
       .grid-2,
       .grid-3 {
         grid-template-columns: 1fr;
+      }
+
+      .source-summary-panel,
+      .usage-hint-panel {
+        flex-direction: column;
       }
 
       .meta {
@@ -859,9 +952,9 @@
     <div class="shell">
       <header class="mobile-report-header" aria-label="Mobile report header">
         <div class="mobile-report-title">
-          <div class="eyebrow" data-i18n="eyebrow">Local Codex Usage</div>
-          <strong data-i18n="title">Codex Pro Analytics</strong>
-          <p class="subtitle" data-i18n="subtitle">动态计费、Token 消耗与 Primary 限额观察面板</p>
+          <div class="eyebrow" data-i18n="eyebrow">Local Agent Observer</div>
+          <strong data-i18n="title">Agent Usage Lens</strong>
+          <p class="subtitle" data-i18n="subtitle">本地 Agent 使用分析与额度信号报告</p>
           <div class="mobile-meta" aria-label="Report metadata">
             <span class="pill" id="mobileGeneratedAt">生成: --</span>
             <span class="pill" id="mobileDateRange">范围: --</span>
@@ -875,9 +968,9 @@
 
       <header class="topbar desktop-topbar">
         <div>
-          <div class="eyebrow" data-i18n="eyebrow">Local Codex Usage</div>
-          <h1 data-i18n="title">Codex Pro Analytics</h1>
-          <p class="subtitle" data-i18n="subtitle">动态计费、Token 消耗与 Primary 限额观察面板</p>
+          <div class="eyebrow" data-i18n="eyebrow">Local Agent Observer</div>
+          <h1 data-i18n="title">Agent Usage Lens</h1>
+          <p class="subtitle" data-i18n="subtitle">本地 Agent 使用分析与额度信号报告</p>
         </div>
         <div class="meta" aria-label="Report metadata">
           <span class="pill" id="generatedAt">Generated: --</span>
@@ -933,6 +1026,45 @@
           </div>
         </section>
       </div>
+
+      <section class="source-overview" aria-label="Report source overview">
+        <article class="source-summary-panel">
+          <div>
+            <div class="panel-kicker">Active source</div>
+            <h2 id="sourceType">Codex</h2>
+            <p id="sourcePath">--</p>
+          </div>
+          <p class="privacy-notice" id="privacyNotice">This report was generated locally from the selected session directory. It does not upload data.</p>
+        </article>
+
+        <article class="usage-hint-panel">
+          <div>
+            <div class="panel-kicker">Quota signal</div>
+            <h2 id="primaryRemaining">Primary: --</h2>
+            <p id="primaryReset">Reset: --</p>
+          </div>
+          <p class="usage-hint-note">Live reminders will require explicit watch mode.</p>
+        </article>
+      </section>
+
+      <section class="source-grid" aria-label="Data sources">
+        <article class="source-card source-card-active">
+          <span>Codex</span>
+          <strong>Active</strong>
+        </article>
+        <article class="source-card" aria-disabled="true">
+          <span>Claude Code</span>
+          <strong>Planned</strong>
+        </article>
+        <article class="source-card" aria-disabled="true">
+          <span>Cursor</span>
+          <strong>Planned</strong>
+        </article>
+        <article class="source-card" aria-disabled="true">
+          <span>Custom JSONL</span>
+          <strong>Planned</strong>
+        </article>
+      </section>
 
       <section class="empty-state" id="emptyState" role="status" hidden>
         <strong data-i18n="emptyTitle">等待报告数据</strong>
@@ -1062,9 +1194,9 @@
 
     const i18n = {
       zh: {
-        eyebrow: 'Local Codex Usage',
-        title: 'Codex Pro Analytics',
-        subtitle: '动态计费、Token 消耗与 Primary 限额观察面板',
+        eyebrow: 'Local Agent Observer',
+        title: 'Agent Usage Lens',
+        subtitle: '本地 Agent 使用分析与额度信号报告',
         regionLabel: '区域价格',
         platformLabel: '平台',
         planLabel: '订阅方案',
@@ -1076,7 +1208,7 @@
         activityDateLabel: '主日期',
         compareDateLabel: '对比日期',
         emptyTitle: '等待报告数据',
-        missingData: '未找到 report-data.js。请先运行 node analyze.js，然后重新打开本页。',
+        missingData: '未找到嵌入式报告数据。请先运行 node analyze.js report，然后打开生成的 HTML 文件。',
         emptyData: '所选 Codex sessions 目录中没有找到 token usage 事件。',
         missingCharts: '图表库没有加载成功。请检查网络后重新打开本页。',
         savings: '累计节约成本',
@@ -1114,9 +1246,9 @@
         outputShort: 'Output'
       },
       en: {
-        eyebrow: 'Local Codex Usage',
-        title: 'Codex Pro Analytics',
-        subtitle: 'Dynamic billing, token usage, and Primary rate-limit analytics',
+        eyebrow: 'Local Agent Observer',
+        title: 'Agent Usage Lens',
+        subtitle: 'Local Agent usage analytics and quota signals',
         regionLabel: 'Region pricing',
         platformLabel: 'Platform',
         planLabel: 'Subscription',
@@ -1128,7 +1260,7 @@
         activityDateLabel: 'Main date',
         compareDateLabel: 'Compare date',
         emptyTitle: 'Waiting for report data',
-        missingData: 'report-data.js was not found. Run node analyze.js, then reopen this page.',
+        missingData: 'Embedded report data was not found. Run node analyze.js report, then open the generated HTML file.',
         emptyData: 'No token usage events were found in the selected Codex sessions directory.',
         missingCharts: 'The chart library did not load. Check your network and reopen this page.',
         savings: 'Cumulative savings',
@@ -1605,6 +1737,27 @@
       setNodeText('mobileGeneratedAt', generatedText);
       setNodeText('mobileDateRange', rangeText);
       setNodeText('mobileEventCount', eventText);
+      updateSourceOverview();
+    }
+
+    function updateSourceOverview() {
+      const sourceName = reportData?.sourceType === 'codex' ? 'Codex' : (reportData?.sourceType || 'Codex');
+      const sourceDir = reportData?.sourceDir || '--';
+      setNodeText('sourceType', sourceName);
+      setNodeText('sourcePath', sourceDir);
+
+      const latestQuotaEvent = [...rawEvents].reverse().find((event) => event[4] !== null && event[4] !== undefined);
+      if (!latestQuotaEvent) {
+        setNodeText('primaryRemaining', currentLang === 'zh' ? 'Primary: 暂无数据' : 'Primary: unavailable');
+        setNodeText('primaryReset', currentLang === 'zh' ? '重置: --' : 'Reset: --');
+        return;
+      }
+
+      const used = Math.max(0, Math.min(100, Number(latestQuotaEvent[4]) || 0));
+      const remaining = Math.max(0, Math.round((100 - used) * 100) / 100);
+      const reset = latestQuotaEvent[5] ? formatDateTime(new Date(latestQuotaEvent[5] * 1000).toISOString()) : '--';
+      setNodeText('primaryRemaining', `Primary: ${remaining}%`);
+      setNodeText('primaryReset', `${currentLang === 'zh' ? '重置' : 'Reset'}: ${reset}`);
     }
 
     function updateMobileChromeLabels() {

@@ -1,30 +1,43 @@
-# Codex Pro Analytics
+# Agent Usage Lens
 
-Local static dashboard for exploring Codex session token usage, estimated API-equivalent cost, and Primary rate-limit behavior.
+Local-first analytics for Agent usage, token spend, and quota signals.
+
+## Why This Shape
+
+Agent Usage Lens does not run as a desktop shell and does not start a local HTTP service by default. The normal flow is a short-lived CLI command that reads Codex session logs, writes a static HTML report, and exits.
+
+No data is uploaded.
 
 ## Usage
 
-Generate local data:
+Generate a local report:
 
 ```powershell
-node analyze.js
+node analyze.js report --yes
 ```
 
-Open `report.html` directly in a browser. No dev server is required.
-
-## CLI Options
+Use an explicit sessions directory:
 
 ```powershell
-node analyze.js --sessions "C:\Users\Administrator\.codex\sessions" --output report-data.js --pretty
+node analyze.js report --sessions "C:\Users\Administrator\.codex\sessions" --output agent-usage-report.html --yes
 ```
 
-- `--sessions <path>`: Codex sessions directory.
-- `--output <path>`: generated browser data file.
-- `--pretty`: pretty-print generated data for inspection.
+Print the latest known quota snapshot:
 
-## Data Privacy
+```powershell
+node analyze.js status --yes
+```
 
-`report-data.js` is generated from local Codex session files and may reveal usage patterns, timestamps, token counts, and estimated costs. It is ignored by Git and should not be shared unless you intentionally want to share that data.
+Preview the future observer mode:
+
+```powershell
+node analyze.js watch
+```
+
+## Default Codex Paths
+
+- Windows: `%USERPROFILE%\.codex\sessions`
+- macOS/Linux: `~/.codex/sessions`
 
 ## Development
 
@@ -34,8 +47,4 @@ Run tests:
 node --test
 ```
 
-The dashboard uses CDN-hosted Tailwind, ECharts, and Lucide assets. If opened without internet access, charts or icons may not render.
-
-## Troubleshooting
-
-If the page says no report data was found, run `node analyze.js` again and confirm `report-data.js` exists next to `report.html`.
+The generated report keeps the current CDN-hosted Tailwind, ECharts, and Lucide dependencies. Session data is embedded into the generated HTML file and is not sent to those CDNs.

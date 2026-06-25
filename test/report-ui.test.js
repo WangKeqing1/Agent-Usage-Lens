@@ -46,3 +46,25 @@ test('mobile global filters live in a fixed settings drawer', () => {
   assert.match(html, /function setMirroredOptions/);
   assert.match(html, /@media \(max-width: 620px\)[\s\S]*?\.desktop-controls\s*\{[\s\S]*?display:\s*none/);
 });
+
+test('report presents Agent Usage Lens product framing and local privacy context', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /Agent Usage Lens/);
+  assert.match(html, /id="sourcePath"/);
+  assert.match(html, /id="sourceType"/);
+  assert.match(html, /id="privacyNotice"/);
+  assert.match(html, /generated locally from the selected session directory/i);
+});
+
+test('report shows future data source placeholders and usage hint panel', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /class="source-card source-card-active"/);
+  assert.match(html, /Claude Code/);
+  assert.match(html, /Cursor/);
+  assert.match(html, /Custom JSONL/);
+  assert.match(html, /class="usage-hint-panel"/);
+  assert.match(html, /id="primaryRemaining"/);
+  assert.match(html, /id="primaryReset"/);
+});
