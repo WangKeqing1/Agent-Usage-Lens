@@ -47,8 +47,7 @@
       line-height: 1.5;
     }
 
-    button,
-    select {
+    button {
       font: inherit;
     }
 
@@ -131,27 +130,134 @@
       min-width: 0;
     }
 
-    .control span {
+    .control > span {
       color: var(--muted);
       font-size: 12px;
       font-weight: 700;
     }
 
-    select {
+    .bit-select-host {
+      position: relative;
+      min-width: 0;
+    }
+
+    .bit-select-trigger {
       width: 100%;
       min-height: 44px;
-      padding: 0 34px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--bg-raised);
+      background:
+        linear-gradient(var(--bg-raised), var(--bg-raised)) padding-box,
+        linear-gradient(135deg, rgba(103, 232, 249, 0.58), rgba(129, 140, 248, 0.18), rgba(192, 132, 252, 0.38)) border-box;
       color: var(--text);
       cursor: pointer;
       outline: none;
+      text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease;
     }
 
-    select:focus-visible {
+    .bit-select-trigger:hover:not(:disabled),
+    .bit-select-host[data-open="true"] .bit-select-trigger {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .bit-select-trigger:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .bit-select-value {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bit-select-chevron {
+      flex: 0 0 auto;
+      color: var(--muted);
+      transition: transform 180ms ease, color 180ms ease;
+    }
+
+    .bit-select-host[data-open="true"] .bit-select-chevron {
+      color: var(--accent);
+      transform: rotate(180deg);
+    }
+
+    .bit-select-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      z-index: 80;
+      max-height: 288px;
+      overflow: auto;
+      padding: 6px;
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      border-radius: 8px;
+      background: rgba(9, 13, 20, 0.98);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top center;
+      transition: opacity 160ms ease, transform 180ms ease;
+    }
+
+    .bit-select-host[data-open="true"] .bit-select-menu {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .bit-select-option {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+
+    .bit-select-option:hover,
+    .bit-select-option:focus-visible {
+      background: rgba(103, 232, 249, 0.12);
+      color: #f8fafc;
+      outline: none;
+    }
+
+    .bit-select-option[aria-selected="true"] {
+      background: linear-gradient(90deg, rgba(103, 232, 249, 0.22), rgba(129, 140, 248, 0.12));
+      color: var(--accent);
+    }
+
+    .bit-select-check {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .bit-select-option[aria-selected="true"] .bit-select-check {
+      background: var(--accent);
+      box-shadow: 0 0 14px rgba(103, 232, 249, 0.8);
     }
 
     .metrics {
@@ -282,13 +388,13 @@
       min-width: 132px;
     }
 
-    .mini-control span {
+    .mini-control > span {
       color: var(--muted);
       font-size: 11px;
       font-weight: 800;
     }
 
-    .mini-control select {
+    .mini-control .bit-select-trigger {
       min-height: 38px;
       font-size: 13px;
     }
@@ -321,7 +427,7 @@
     }
 
     .icon-button:disabled,
-    select:disabled {
+    .bit-select-trigger:disabled {
       cursor: not-allowed;
       opacity: 0.45;
     }
@@ -432,26 +538,21 @@
       </header>
 
       <section class="controls" aria-label="Dashboard controls">
-        <label class="control" for="regionSelect">
+        <div class="control bit-select-host" id="regionSelect">
           <span data-i18n="regionLabel">区域价格</span>
-          <select id="regionSelect"></select>
-        </label>
-        <label class="control" for="platformSelect">
+        </div>
+        <div class="control bit-select-host" id="platformSelect">
           <span data-i18n="platformLabel">平台</span>
-          <select id="platformSelect"></select>
-        </label>
-        <label class="control" for="planSelect">
+        </div>
+        <div class="control bit-select-host" id="planSelect">
           <span data-i18n="planLabel">订阅方案</span>
-          <select id="planSelect"></select>
-        </label>
-        <label class="control" for="currencySelect">
+        </div>
+        <div class="control bit-select-host" id="currencySelect">
           <span data-i18n="currencyLabel">显示货币</span>
-          <select id="currencySelect"></select>
-        </label>
-        <label class="control" for="langSelect">
+        </div>
+        <div class="control bit-select-host" id="langSelect">
           <span data-i18n="langLabel">语言</span>
-          <select id="langSelect"></select>
-        </label>
+        </div>
       </section>
 
       <section class="empty-state" id="emptyState" role="status" hidden>
@@ -541,17 +642,15 @@
               <button class="icon-button" id="prevActivityDay" type="button" aria-label="Previous activity day" title="Previous activity day">
                 <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
               </button>
-              <label class="mini-control" for="radarDateSelect">
+              <div class="mini-control bit-select-host" id="radarDateSelect">
                 <span data-i18n="activityDateLabel">主日期</span>
-                <select id="radarDateSelect"></select>
-              </label>
+              </div>
               <button class="icon-button" id="nextActivityDay" type="button" aria-label="Next activity day" title="Next activity day">
                 <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
               </button>
-              <label class="mini-control" for="compareDateSelect">
+              <div class="mini-control bit-select-host" id="compareDateSelect">
                 <span data-i18n="compareDateLabel">对比日期</span>
-                <select id="compareDateSelect"></select>
-              </label>
+              </div>
             </div>
           </div>
           <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
@@ -758,15 +857,190 @@
       return 'plus';
     }
 
-    function setOptions(select, options, selectedValue) {
-      select.innerHTML = '';
-      for (const option of options) {
-        const node = document.createElement('option');
-        node.value = option.value;
-        node.textContent = option.label;
-        if (option.value === selectedValue) node.selected = true;
-        select.appendChild(node);
+    const bitSelectRegistry = new Map();
+
+    function closeBitSelects(exceptHost) {
+      bitSelectRegistry.forEach((api, host) => {
+        if (host !== exceptHost) {
+          api.close();
+        }
+      });
+    }
+
+    function createBitSelect(host) {
+      if (bitSelectRegistry.has(host)) {
+        return bitSelectRegistry.get(host);
       }
+
+      const label = host.querySelector(':scope > span');
+      const trigger = document.createElement('button');
+      const valueNode = document.createElement('span');
+      const chevron = document.createElement('i');
+      const menu = document.createElement('div');
+      const state = {
+        disabled: false,
+        open: false,
+        options: [],
+        value: null
+      };
+
+      trigger.type = 'button';
+      trigger.className = 'bit-select-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (label) {
+        if (!label.id) label.id = `${host.id}Label`;
+        trigger.setAttribute('aria-labelledby', label.id);
+      }
+
+      valueNode.className = 'bit-select-value';
+      chevron.className = 'bit-select-chevron';
+      chevron.setAttribute('data-lucide', 'chevron-down');
+      chevron.setAttribute('aria-hidden', 'true');
+      menu.className = 'bit-select-menu';
+      menu.setAttribute('role', 'listbox');
+
+      trigger.append(valueNode, chevron);
+      host.append(trigger, menu);
+
+      function selectedOption() {
+        return state.options.find((option) => option.value === state.value) || state.options[0];
+      }
+
+      function renderTrigger() {
+        const selected = selectedOption();
+        valueNode.textContent = selected ? selected.label : '';
+        trigger.disabled = state.disabled;
+        trigger.setAttribute('aria-expanded', String(state.open));
+        host.dataset.open = String(state.open);
+        host.dataset.disabled = String(state.disabled);
+      }
+
+      function selectValue(value, emitChange = true) {
+        state.value = value;
+        state.open = false;
+        render();
+        if (emitChange) {
+          host.dispatchEvent(new CustomEvent('change', { bubbles: true }));
+        }
+      }
+
+      function renderMenu() {
+        menu.innerHTML = '';
+        state.options.forEach((option) => {
+          const item = document.createElement('button');
+          const text = document.createElement('span');
+          const check = document.createElement('span');
+          item.type = 'button';
+          item.className = 'bit-select-option';
+          item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', String(option.value === state.value));
+          item.dataset.value = option.value;
+          text.textContent = option.label;
+          check.className = 'bit-select-check';
+          check.setAttribute('aria-hidden', 'true');
+          item.append(text, check);
+          item.addEventListener('click', () => selectValue(option.value));
+          item.addEventListener('keydown', (event) => {
+            const items = Array.from(menu.querySelectorAll('.bit-select-option'));
+            const index = items.indexOf(item);
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              items[Math.min(items.length - 1, index + 1)]?.focus();
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              items[Math.max(0, index - 1)]?.focus();
+            } else if (event.key === 'Escape') {
+              state.open = false;
+              render();
+              trigger.focus();
+            }
+          });
+          menu.appendChild(item);
+        });
+      }
+
+      function render() {
+        renderTrigger();
+        renderMenu();
+        if (window.lucide) {
+          window.lucide.createIcons({ root: host });
+        }
+      }
+
+      function open() {
+        if (state.disabled) return;
+        closeBitSelects(host);
+        state.open = true;
+        render();
+        const selected = menu.querySelector('[aria-selected="true"]');
+        selected?.focus();
+      }
+
+      function close() {
+        if (!state.open) return;
+        state.open = false;
+        render();
+      }
+
+      trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (state.open) {
+          close();
+        } else {
+          open();
+        }
+      });
+
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        } else if (event.key === 'Escape') {
+          close();
+        }
+      });
+
+      Object.defineProperty(host, 'value', {
+        get() {
+          return state.value;
+        },
+        set(value) {
+          selectValue(value, false);
+        }
+      });
+
+      Object.defineProperty(host, 'disabled', {
+        get() {
+          return state.disabled;
+        },
+        set(value) {
+          state.disabled = Boolean(value);
+          if (state.disabled) state.open = false;
+          render();
+        }
+      });
+
+      const api = {
+        close,
+        setOptions(options, selectedValue) {
+          state.options = options;
+          state.value = options.some((option) => option.value === selectedValue)
+            ? selectedValue
+            : options[0]?.value || null;
+          render();
+        }
+      };
+
+      bitSelectRegistry.set(host, api);
+      render();
+      return api;
+    }
+
+    document.addEventListener('click', () => closeBitSelects());
+
+    function setOptions(host, options, selectedValue) {
+      createBitSelect(host).setOptions(options, selectedValue);
     }
 
     function formatDateKey(time) {
