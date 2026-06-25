@@ -4,41 +4,56 @@ const path = require('node:path');
 const { serializeReportData } = require('./report-data');
 
 const DEFAULT_TEMPLATE_PATH = path.join(__dirname, '..', 'report.html');
+const DEFAULT_ACTIVITY_UTILS_PATH = path.join(__dirname, '..', 'activity-utils.js');
 
-function renderReportHtml({ template, reportData, pretty = false }) {
+function renderReportHtml({
+  template,
+  reportData,
+  activityUtilsScript = '',
+  pretty = false
+}) {
+  const helperScript = activityUtilsScript
+    ? `<script>\n${activityUtilsScript}\n</script>`
+    : '';
   const dataScript = `<script>\n${serializeReportData(reportData, { pretty })}</script>`;
-  const withoutExternalData = template.replace(/\s*<script\s+src=["']\.\/report-data\.js["']><\/script>/, '');
+  const injectedScripts = [helperScript, dataScript].filter(Boolean).join('\n');
+  const withoutExternalScripts = template
+    .replace(/\s*<script\s+src=["']\.\/activity-utils\.js["']><\/script>/, '')
+    .replace(/\s*<script\s+src=["']\.\/report-data\.js["']><\/script>/, '');
   const dashboardScriptNeedles = [
     '<script>\n    const activity = window.CodexActivity;',
     '<script>const reportData = window.CODEX_REPORT_DATA'
   ];
 
   for (const needle of dashboardScriptNeedles) {
-    if (withoutExternalData.includes(needle)) {
-      return withoutExternalData.replace(needle, `${dataScript}\n\n  ${needle}`);
+    if (withoutExternalScripts.includes(needle)) {
+      return withoutExternalScripts.replace(needle, `${injectedScripts}\n\n  ${needle}`);
     }
   }
 
-  if (withoutExternalData.includes('</head>')) {
-    return withoutExternalData.replace('</head>', `  ${dataScript}\n</head>`);
+  if (withoutExternalScripts.includes('</head>')) {
+    return withoutExternalScripts.replace('</head>', `  ${injectedScripts}\n</head>`);
   }
 
-  return `${dataScript}\n${withoutExternalData}`;
+  return `${injectedScripts}\n${withoutExternalScripts}`;
 }
 
 function renderReportHtmlFromFile({
   templatePath = DEFAULT_TEMPLATE_PATH,
+  activityUtilsPath = DEFAULT_ACTIVITY_UTILS_PATH,
   reportData,
   pretty = false
 }) {
   return renderReportHtml({
     template: fs.readFileSync(templatePath, 'utf8'),
+    activityUtilsScript: fs.readFileSync(activityUtilsPath, 'utf8'),
     reportData,
     pretty
   });
 }
 
 module.exports = {
+  DEFAULT_ACTIVITY_UTILS_PATH,
   DEFAULT_TEMPLATE_PATH,
   renderReportHtml,
   renderReportHtmlFromFile
