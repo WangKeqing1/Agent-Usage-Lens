@@ -54,13 +54,16 @@ test('report presents Agent Usage Lens product framing and local privacy context
   assert.match(html, /id="sourcePath"/);
   assert.match(html, /id="sourceType"/);
   assert.match(html, /id="privacyNotice"/);
-  assert.match(html, /generated locally from the selected session directory/i);
+  assert.match(html, /generated locally from the selected source directories/i);
 });
 
-test('report shows future data source placeholders and usage hint panel', () => {
+test('report shows multi-source view cards and usage hint panel', () => {
   const html = fs.readFileSync('report.html', 'utf8');
 
-  assert.match(html, /class="source-card source-card-active"/);
+  assert.match(html, /data-source-card="combined"/);
+  assert.match(html, /Combined/);
+  assert.match(html, /class="source-card source-card-active" data-source-card="combined"/);
+  assert.match(html, /data-source-card="codex"/);
   assert.match(html, /Claude Code/);
   assert.match(html, /Cursor/);
   assert.match(html, /Custom JSONL/);
@@ -69,13 +72,17 @@ test('report shows future data source placeholders and usage hint panel', () => 
   assert.match(html, /id="primaryReset"/);
 });
 
-test('report updates source cards from report source type', () => {
+test('report uses source cards as view filters over one embedded report', () => {
   const html = fs.readFileSync('report.html', 'utf8');
 
   assert.match(html, /data-source-card="codex"/);
   assert.match(html, /data-source-card="claude-code"/);
+  assert.match(html, /let currentSourceView = 'combined'/);
+  assert.match(html, /function getViewEvents/);
+  assert.match(html, /function setViewSource/);
+  assert.match(html, /function initSourceCards/);
   assert.match(html, /function updateSourceCards/);
-  assert.match(html, /source-card-active/);
+  assert.doesNotMatch(html, /data-source-card="claude-code" aria-disabled="true"[\s\S]*?<strong>Planned<\/strong>/);
 });
 
 test('report uses Claude-specific plan options and replaces quota panels with cost views for Claude Code', () => {

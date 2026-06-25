@@ -4,7 +4,7 @@ Local-first analytics for Agent usage, token spend, and quota signals.
 
 ## Why This Shape
 
-Agent Usage Lens does not run as a desktop shell and does not start a local HTTP service by default. The normal flow is a short-lived CLI command that reads Codex session logs, writes a static HTML report, and exits.
+Agent Usage Lens does not run as a desktop shell and does not start a local HTTP service by default. The normal flow is a short-lived CLI command that reads supported local agent logs, writes a static HTML report, and exits.
 
 No data is uploaded.
 
@@ -16,17 +16,15 @@ Generate a local report:
 node analyze.js report --yes
 ```
 
-Generate a Claude Code report:
+Reports always include all supported sources in one static artifact. The page can switch between Combined, Codex, and Claude Code views without regenerating a single-source report.
+
+Use explicit source directories:
 
 ```powershell
-node analyze.js report --source claude-code --yes
+node analyze.js report --codex-sessions "C:\Users\Administrator\.codex\sessions" --claude-projects "C:\Users\Administrator\.claude\projects" --output agent-usage-report.html --yes
 ```
 
-Use an explicit sessions directory:
-
-```powershell
-node analyze.js report --sessions "C:\Users\Administrator\.codex\sessions" --output agent-usage-report.html --yes
-```
+`--sessions` is kept as a legacy alias for `--codex-sessions`.
 
 Print the latest known quota snapshot:
 

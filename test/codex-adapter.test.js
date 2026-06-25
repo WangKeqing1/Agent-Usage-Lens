@@ -61,7 +61,7 @@ test('parseTokenCountLine skips malformed and irrelevant lines', () => {
   assert.equal(parseTokenCountLine(makeTokenEvent({ primary: null })), null);
 });
 
-test('compactUsageEvent preserves the existing dashboard row shape', () => {
+test('compactUsageEvent preserves dashboard data and source identity', () => {
   const event = parseTokenCountLine(makeTokenEvent());
 
   assert.deepEqual(compactUsageEvent(event), [
@@ -70,7 +70,8 @@ test('compactUsageEvent preserves the existing dashboard row shape', () => {
     1000000,
     COST_PER_1M_INPUT + COST_PER_1M_OUTPUT,
     42,
-    1782359349
+    1782359349,
+    'codex'
   ]);
 });
 

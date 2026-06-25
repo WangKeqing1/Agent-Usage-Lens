@@ -1,4 +1,5 @@
 const {
+  DEFAULT_CLAUDE_PROJECTS_DIR,
   DEFAULT_OUTPUT_PATH,
   DEFAULT_SESSIONS_DIR,
   main,
@@ -15,6 +16,7 @@ const {
 const {
   COST_PER_1M_INPUT,
   COST_PER_1M_OUTPUT,
+  buildMultiSourceReportData,
   buildReportData,
   serializeReportData,
   summarizeEvents
@@ -30,8 +32,10 @@ if (require.main === module) {
 module.exports = {
   COST_PER_1M_INPUT,
   COST_PER_1M_OUTPUT,
+  DEFAULT_CLAUDE_PROJECTS_DIR,
   DEFAULT_OUTPUT_PATH,
   DEFAULT_SESSIONS_DIR,
+  buildMultiSourceReportData,
   buildReportData,
   collectEventsFromDirectory,
   collectEventsFromFile,

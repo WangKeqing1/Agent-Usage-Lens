@@ -8,6 +8,7 @@ const {
   COST_PER_1M_INPUT,
   COST_PER_1M_OUTPUT,
   DEFAULT_OUTPUT_PATH,
+  buildMultiSourceReportData,
   buildReportData,
   findJsonlFiles,
   parseArgs,
@@ -132,8 +133,8 @@ test('serializeReportData emits a window assignment that can run in a browser', 
 test('parseArgs supports defaults and explicit sessions/output/pretty options', () => {
   assert.deepEqual(parseArgs(['report', '--sessions', 'custom', '--output', 'report.html', '--pretty']), {
     command: 'report',
-    sourceType: 'codex',
-    sessionsDir: 'custom',
+    codexSessionsDir: 'custom',
+    claudeProjectsDir: null,
     outputPath: 'report.html',
     pretty: true,
     yes: false,
@@ -141,4 +142,17 @@ test('parseArgs supports defaults and explicit sessions/output/pretty options', 
   });
 
   assert.equal(parseArgs([]).outputPath, DEFAULT_OUTPUT_PATH);
+});
+
+test('buildMultiSourceReportData is exported through analyze entrypoint', () => {
+  const report = buildMultiSourceReportData({
+    sources: {
+      codex: { label: 'Codex', sourceDir: 'codex', available: false, events: [] },
+      'claude-code': { label: 'Claude Code', sourceDir: 'claude', available: false, events: [] }
+    },
+    generatedAt: new Date('2026-06-25T03:00:00.000Z')
+  });
+
+  assert.equal(report.sourceType, 'all');
+  assert.deepEqual(Object.keys(report.sources), ['codex', 'claude-code']);
 });

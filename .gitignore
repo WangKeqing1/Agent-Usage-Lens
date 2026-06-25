@@ -1,5 +1,6 @@
 # Local generated report data; may contain private usage metadata.
-report-data.js
+/report-data.js
+/agent-usage-report.html
 
 # Dependency directories.
 node_modules/

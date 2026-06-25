@@ -357,17 +357,29 @@
 
     .source-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 10px;
     }
 
     .source-card {
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       min-height: 58px;
       padding: 12px;
       color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+      appearance: none;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .source-card:hover:not(:disabled),
+    .source-card:focus-visible {
+      border-color: rgba(103, 232, 249, 0.36);
+      color: var(--text);
+      outline: none;
     }
 
     .source-card-active {
@@ -381,7 +393,13 @@
       font-size: 12px;
     }
 
-    .source-card[aria-disabled="true"] strong {
+    .source-card[aria-disabled="true"],
+    .source-card:disabled {
+      cursor: not-allowed;
+    }
+
+    .source-card[aria-disabled="true"] strong,
+    .source-card:disabled strong {
       color: var(--quiet);
     }
 
@@ -1030,11 +1048,11 @@
       <section class="source-overview" aria-label="Report source overview">
         <article class="source-summary-panel">
           <div>
-            <div class="panel-kicker">Active source</div>
-            <h2 id="sourceType">Codex</h2>
+            <div class="panel-kicker">Active view</div>
+            <h2 id="sourceType">Combined</h2>
             <p id="sourcePath">--</p>
           </div>
-          <p class="privacy-notice" id="privacyNotice">This report was generated locally from the selected session directory. It does not upload data.</p>
+          <p class="privacy-notice" id="privacyNotice">This report was generated locally from the selected source directories. It does not upload data.</p>
         </article>
 
         <article class="usage-hint-panel">
@@ -1048,22 +1066,26 @@
       </section>
 
       <section class="source-grid" aria-label="Data sources">
-        <article class="source-card source-card-active" data-source-card="codex">
-          <span>Codex</span>
+        <button type="button" class="source-card source-card-active" data-source-card="combined">
+          <span>Combined</span>
           <strong>Active</strong>
-        </article>
-        <article class="source-card" data-source-card="claude-code" aria-disabled="true">
+        </button>
+        <button type="button" class="source-card" data-source-card="codex">
+          <span>Codex</span>
+          <strong>Available</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="claude-code">
           <span>Claude Code</span>
-          <strong>Planned</strong>
-        </article>
-        <article class="source-card" data-source-card="cursor" aria-disabled="true">
+          <strong>Available</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="cursor" aria-disabled="true" disabled>
           <span>Cursor</span>
           <strong>Planned</strong>
-        </article>
-        <article class="source-card" data-source-card="custom-jsonl" aria-disabled="true">
+        </button>
+        <button type="button" class="source-card" data-source-card="custom-jsonl" aria-disabled="true" disabled>
           <span>Custom JSONL</span>
           <strong>Planned</strong>
-        </article>
+        </button>
       </section>
 
       <section class="empty-state" id="emptyState" role="status" hidden>
@@ -1190,8 +1212,11 @@
   <script>
     const activity = window.CodexActivity;
     const reportData = window.CODEX_REPORT_DATA || null;
-    const rawEvents = Array.isArray(reportData?.events) ? reportData.events : [];
-    const availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
+    const allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+    const VIEW_SOURCE_TYPES = ['combined', 'codex', 'claude-code'];
+    let currentSourceView = 'combined';
+    let rawEvents = getViewEvents(currentSourceView);
+    let availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
 
     const i18n = {
       zh: {
@@ -1210,7 +1235,7 @@
         compareDateLabel: '对比日期',
         emptyTitle: '等待报告数据',
         missingData: '未找到嵌入式报告数据。请先运行 node analyze.js report，然后打开生成的 HTML 文件。',
-        emptyData: '所选 Codex sessions 目录中没有找到 token usage 事件。',
+        emptyData: '当前视图没有找到 token usage 事件。',
         missingCharts: '图表库没有加载成功。请检查网络后重新打开本页。',
         savings: '累计节约成本',
         savingsNote: '对比 API 估算成本',
@@ -1273,7 +1298,7 @@
         compareDateLabel: 'Compare date',
         emptyTitle: 'Waiting for report data',
         missingData: 'Embedded report data was not found. Run node analyze.js report, then open the generated HTML file.',
-        emptyData: 'No token usage events were found in the selected Codex sessions directory.',
+        emptyData: 'No token usage events were found in the current view.',
         missingCharts: 'The chart library did not load. Check your network and reopen this page.',
         savings: 'Cumulative savings',
         savingsNote: 'Compared with estimated API cost',
@@ -1398,8 +1423,41 @@
       return document.getElementById(id);
     }
 
+    function getSourceData(sourceType) {
+      return reportData?.sources?.[sourceType] || null;
+    }
+
+    function isViewSourceType(sourceType) {
+      return VIEW_SOURCE_TYPES.includes(sourceType);
+    }
+
+    function getViewEvents(sourceType = currentSourceView) {
+      if (sourceType === 'combined') {
+        return allEvents;
+      }
+
+      return Array.isArray(getSourceData(sourceType)?.events)
+        ? getSourceData(sourceType).events
+        : [];
+    }
+
+    function getViewSummary(sourceType = currentSourceView) {
+      if (sourceType === 'combined') {
+        return reportData?.summary || {};
+      }
+
+      return getSourceData(sourceType)?.summary || {};
+    }
+
+    function refreshViewEvents() {
+      rawEvents = getViewEvents(currentSourceView);
+      availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
+      currentRadarDate = availableActivityDates.at(-1) || 'all';
+      currentCompareDate = 'none';
+    }
+
     function getSourceType() {
-      return reportData?.sourceType || 'codex';
+      return currentSourceView;
     }
 
     function isClaudeCodeSource() {
@@ -1805,7 +1863,7 @@
 
     function updateMeta() {
       const text = i18n[currentLang];
-      const summary = reportData?.summary || {};
+      const summary = getViewSummary();
       const first = summary.firstEventAt || (rawEvents[0] ? new Date(rawEvents[0][0]).toISOString() : null);
       const last = summary.lastEventAt || (rawEvents.at(-1) ? new Date(rawEvents.at(-1)[0]).toISOString() : null);
 
@@ -1822,28 +1880,88 @@
     }
 
     function getSourceName(sourceType) {
+      if (sourceType === 'combined') return 'Combined';
       if (sourceType === 'claude-code') return 'Claude Code';
       if (sourceType === 'codex') return 'Codex';
       return sourceType || 'Codex';
     }
 
+    function getSourcePathLabel(sourceType) {
+      if (sourceType === 'combined') {
+        const sourceLabels = Object.entries(reportData?.sources || {}).map(([type, source]) => {
+          const status = source.available === false
+            ? (currentLang === 'zh' ? '不可用' : 'unavailable')
+            : (currentLang === 'zh' ? '可用' : 'available');
+          return `${source.label || getSourceName(type)}: ${source.sourceDir || '--'} (${status})`;
+        });
+        return sourceLabels.length ? sourceLabels.join(' · ') : (reportData?.sourceDir || '--');
+      }
+
+      return getSourceData(sourceType)?.sourceDir || reportData?.sourceDir || '--';
+    }
+
+    function isSourceViewAvailable(sourceType) {
+      if (sourceType === 'combined') {
+        return Boolean(reportData);
+      }
+
+      if (!isViewSourceType(sourceType)) {
+        return false;
+      }
+
+      const source = getSourceData(sourceType);
+      return Boolean(source) && source.available !== false;
+    }
+
     function updateSourceCards(sourceType) {
       document.querySelectorAll('[data-source-card]').forEach((card) => {
-        const isActive = card.dataset.sourceCard === sourceType;
+        const cardSource = card.dataset.sourceCard;
+        const isActive = cardSource === sourceType;
+        const isSupported = isViewSourceType(cardSource);
+        const isAvailable = isSourceViewAvailable(cardSource);
+        const isDisabled = !isSupported || !isAvailable;
         card.classList.toggle('source-card-active', isActive);
-        card.setAttribute('aria-disabled', isActive ? 'false' : 'true');
+        card.setAttribute('aria-disabled', String(isDisabled));
+        if ('disabled' in card) {
+          card.disabled = isDisabled;
+        }
 
         const badge = card.querySelector('strong');
         if (badge) {
-          badge.textContent = isActive ? 'Active' : 'Planned';
+          if (isActive) {
+            badge.textContent = 'Active';
+          } else if (!isSupported) {
+            badge.textContent = 'Planned';
+          } else {
+            badge.textContent = isAvailable ? 'Available' : 'Unavailable';
+          }
         }
       });
     }
 
+    function setViewSource(sourceType) {
+      if (!isViewSourceType(sourceType) || !isSourceViewAvailable(sourceType) || sourceType === currentSourceView) {
+        return;
+      }
+
+      currentSourceView = sourceType;
+      refreshViewEvents();
+      normalizeCurrentPlan();
+      setGlobalControlOptions();
+      updateDashboard();
+    }
+
+    function initSourceCards() {
+      document.querySelectorAll('[data-source-card]').forEach((card) => {
+        card.addEventListener('click', () => setViewSource(card.dataset.sourceCard));
+      });
+      updateSourceCards(currentSourceView);
+    }
+
     function updateSourceOverview() {
-      const sourceType = reportData?.sourceType || 'codex';
+      const sourceType = getSourceType();
       const sourceName = getSourceName(sourceType);
-      const sourceDir = reportData?.sourceDir || '--';
+      const sourceDir = getSourcePathLabel(sourceType);
       setNodeText('sourceType', sourceName);
       setNodeText('sourcePath', sourceDir);
       updateSourceCards(sourceType);
@@ -1911,10 +2029,9 @@
     }
 
     function initControls() {
-      const dates = getAvailableDates();
-
       setGlobalControlOptions();
       setActivityDateOptions();
+      initSourceCards();
 
       bindMirroredSelects(globalControlGroups.region, (event) => {
         currentRegion = event.target.value;
@@ -1966,6 +2083,7 @@
       });
 
       $('prevActivityDay').addEventListener('click', () => {
+        const dates = getAvailableDates();
         currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, -1);
         currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
         setActivityDateOptions();
@@ -1973,6 +2091,7 @@
       });
 
       $('nextActivityDay').addEventListener('click', () => {
+        const dates = getAvailableDates();
         currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, 1);
         currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
         setActivityDateOptions();
@@ -2025,6 +2144,13 @@
       $('emptyStateText').textContent = message;
       document.querySelectorAll('[data-chart]').forEach((node) => {
         node.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    function hideEmptyState() {
+      $('emptyState').hidden = true;
+      document.querySelectorAll('[data-chart]').forEach((node) => {
+        node.removeAttribute('aria-hidden');
       });
     }
 
@@ -2209,7 +2335,7 @@
 
     function updateMetrics(state) {
       const currency = CURRENCIES[currentCurrency];
-      const summary = reportData?.summary || {};
+      const summary = getViewSummary();
       const minTime = rawEvents[0][0];
       const maxTime = rawEvents[rawEvents.length - 1][0];
       const daysActive = Math.max(1, (maxTime - minTime) / (1000 * 60 * 60 * 24));
@@ -2434,11 +2560,19 @@
     }
 
     function updateDashboard() {
-      if (!rawEvents.length || !window.echarts) return;
+      updateMeta();
+      if (!rawEvents.length) {
+        showEmptyState(i18n[currentLang].emptyData);
+        return;
+      }
+      if (!window.echarts) {
+        showEmptyState(i18n[currentLang].missingCharts);
+        return;
+      }
+      hideEmptyState();
       const state = calculateDashboardState();
       const finance = updateMetrics(state);
       updateCharts(state, finance);
-      updateMeta();
     }
 
     applyI18n();
