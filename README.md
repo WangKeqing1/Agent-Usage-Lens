@@ -18,6 +18,11 @@ node analyze.js report --yes
 
 Reports always include all supported sources in one static artifact. The page can switch between Combined, Codex, and Claude Code views without regenerating a single-source report.
 
+In Chrome or Edge, the generated report can also refresh data directly from local folders. Use the browser import buttons and choose these parent directories; the page recursively finds `.jsonl` files:
+
+- Codex: `C:\Users\<you>\.codex\sessions`
+- Claude Code: `C:\Users\<you>\.claude\projects`
+
 Use explicit source directories:
 
 ```powershell

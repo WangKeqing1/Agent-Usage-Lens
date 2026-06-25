@@ -72,6 +72,19 @@ test('report shows multi-source view cards and usage hint panel', () => {
   assert.match(html, /id="primaryReset"/);
 });
 
+test('report guides users to browser-import Codex and Claude Code log directories', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /id="browserImportPanel"/);
+  assert.match(html, /id="chooseCodexDirectory"/);
+  assert.match(html, /id="chooseClaudeDirectory"/);
+  assert.match(html, /showDirectoryPicker/);
+  assert.match(html, /C:\\Users\\&lt;you&gt;\\.codex\\sessions/);
+  assert.match(html, /C:\\Users\\&lt;you&gt;\\.claude\\projects/);
+  assert.match(html, /function importDirectorySource/);
+  assert.match(html, /function applyImportedReportData/);
+});
+
 test('report uses source cards as view filters over one embedded report', () => {
   const html = fs.readFileSync('report.html', 'utf8');
 

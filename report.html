@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="./activity-utils.js"></script>
+  <script src="./browser-import.js"></script>
   <script src="./report-data.js"></script>
   <style>
     :root {
@@ -321,6 +322,112 @@
       gap: 16px;
       min-width: 0;
       padding: 16px;
+    }
+
+    .browser-import-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .browser-import-copy {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .browser-import-copy h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .browser-import-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .path-hints {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .path-hint {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+      background: rgba(13, 17, 25, 0.62);
+    }
+
+    .path-hint strong {
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .path-hint code {
+      display: block;
+      overflow-wrap: anywhere;
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .path-hint span,
+    #browserImportStatus {
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    #browserImportStatus[data-state="success"] {
+      color: var(--good);
+    }
+
+    #browserImportStatus[data-state="error"],
+    #browserImportStatus[data-state="warning"] {
+      color: var(--warn);
+    }
+
+    .browser-import-actions {
+      display: grid;
+      gap: 8px;
+      width: min(260px, 100%);
+    }
+
+    .import-button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 12px;
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .import-button:hover:not(:disabled),
+    .import-button:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      outline: none;
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .import-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
     }
 
     .panel-kicker {
@@ -659,6 +766,8 @@
       }
 
       .topbar,
+      .browser-import-panel,
+      .path-hints,
       .source-overview,
       .source-grid,
       .grid-2,
@@ -1045,6 +1154,37 @@
         </section>
       </div>
 
+      <section class="browser-import-panel" id="browserImportPanel" aria-label="Browser directory import">
+        <div class="browser-import-copy">
+          <div class="panel-kicker">Browser Import</div>
+          <h2>从本机目录刷新数据</h2>
+          <p>不知道 .jsonl 在哪就选下面这些父目录；本页会递归查找子文件夹，只读取本机文件，不上传。</p>
+          <div class="path-hints">
+            <div class="path-hint">
+              <strong>Codex</strong>
+              <code>C:\Users\&lt;you&gt;\.codex\sessions</code>
+              <span>选择 sessions 目录；日志通常在按日期分层的子目录里。</span>
+            </div>
+            <div class="path-hint">
+              <strong>Claude Code</strong>
+              <code>C:\Users\&lt;you&gt;\.claude\projects</code>
+              <span>选择 projects 目录；JSONL 通常藏在项目名子目录下。</span>
+            </div>
+          </div>
+          <p id="browserImportStatus" data-state="idle">Chrome 或 Edge 支持直接选择目录；其他浏览器请继续使用 CLI 生成报告。</p>
+        </div>
+        <div class="browser-import-actions">
+          <button type="button" class="import-button" id="chooseCodexDirectory">
+            <i data-lucide="folder-open" class="w-4 h-4" aria-hidden="true"></i>
+            <span>选择 Codex sessions</span>
+          </button>
+          <button type="button" class="import-button" id="chooseClaudeDirectory">
+            <i data-lucide="folder-open" class="w-4 h-4" aria-hidden="true"></i>
+            <span>选择 Claude projects</span>
+          </button>
+        </div>
+      </section>
+
       <section class="source-overview" aria-label="Report source overview">
         <article class="source-summary-panel">
           <div>
@@ -1211,8 +1351,9 @@
 
   <script>
     const activity = window.CodexActivity;
-    const reportData = window.CODEX_REPORT_DATA || null;
-    const allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+    const browserImport = window.AgentUsageBrowserImport || null;
+    let reportData = window.CODEX_REPORT_DATA || null;
+    let allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
     const VIEW_SOURCE_TYPES = ['combined', 'codex', 'claude-code'];
     let currentSourceView = 'combined';
     let rawEvents = getViewEvents(currentSourceView);
@@ -1411,6 +1552,7 @@
 
     const charts = {};
     let chartResizeTimer = null;
+    let chartsInitialized = false;
     const globalControlGroups = {
       region: ['regionSelect', 'mobileRegionSelect'],
       platform: ['platformSelect', 'mobilePlatformSelect'],
@@ -1958,6 +2100,97 @@
       updateSourceCards(currentSourceView);
     }
 
+    function setBrowserImportStatus(message, state = 'idle') {
+      const status = $('browserImportStatus');
+      if (!status) return;
+      status.textContent = message;
+      status.dataset.state = state;
+    }
+
+    function browserImportSupported() {
+      return Boolean(browserImport && window.showDirectoryPicker);
+    }
+
+    function getDirectoryPickerId(sourceType) {
+      return sourceType === 'claude-code' ? 'claude-code-projects' : 'codex-sessions';
+    }
+
+    function getDirectoryPickerHint(sourceType) {
+      return sourceType === 'claude-code'
+        ? 'C:\\Users\\<you>\\.claude\\projects'
+        : 'C:\\Users\\<you>\\.codex\\sessions';
+    }
+
+    function applyImportedReportData(nextReportData) {
+      reportData = nextReportData;
+      allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+      currentSourceView = 'combined';
+      refreshViewEvents();
+      normalizeCurrentPlan();
+      setGlobalControlOptions();
+      if (!chartsInitialized && window.echarts) {
+        initCharts();
+      }
+      updateDashboard();
+    }
+
+    async function importDirectorySource(sourceType) {
+      if (!browserImportSupported()) {
+        setBrowserImportStatus('当前浏览器不支持目录选择。请使用 Chrome / Edge 打开本页，或运行 node analyze.js report --yes。', 'error');
+        return;
+      }
+
+      const sourceName = getSourceName(sourceType);
+      const hint = getDirectoryPickerHint(sourceType);
+      try {
+        const directoryHandle = await window.showDirectoryPicker({
+          id: getDirectoryPickerId(sourceType),
+          mode: 'read'
+        });
+        setBrowserImportStatus(`正在扫描 ${sourceName} 目录：${directoryHandle.name} ...`, 'idle');
+
+        const result = await browserImport.collectEventsFromDirectoryHandle(directoryHandle, sourceType);
+        const nextReportData = browserImport.buildBrowserReportData({
+          existingReportData: reportData || {},
+          importedSource: {
+            sourceType,
+            label: sourceName,
+            sourceDir: `Browser-selected: ${directoryHandle.name}`,
+            events: result.events
+          },
+          generatedAt: new Date()
+        });
+        applyImportedReportData(nextReportData);
+
+        if (result.events.length === 0) {
+          setBrowserImportStatus(`已扫描 ${result.fileCount} 个 .jsonl，但没有识别到 ${sourceName} 用量事件。请确认选择的是 ${hint}。`, 'warning');
+          return;
+        }
+
+        setBrowserImportStatus(`已导入 ${sourceName}: ${formatPlainNumber(result.events.length)} 条事件，扫描 ${formatPlainNumber(result.fileCount)} 个 .jsonl。`, 'success');
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          setBrowserImportStatus('已取消目录选择。', 'idle');
+          return;
+        }
+
+        setBrowserImportStatus(`目录读取失败：${error?.message || error}`, 'error');
+      }
+    }
+
+    function initBrowserImport() {
+      const codexButton = $('chooseCodexDirectory');
+      const claudeButton = $('chooseClaudeDirectory');
+      codexButton?.addEventListener('click', () => importDirectorySource('codex'));
+      claudeButton?.addEventListener('click', () => importDirectorySource('claude-code'));
+
+      if (!browserImportSupported()) {
+        codexButton?.setAttribute('disabled', 'true');
+        claudeButton?.setAttribute('disabled', 'true');
+        setBrowserImportStatus('当前浏览器不支持目录选择。请使用 Chrome / Edge 打开本页，或继续使用 CLI 生成报告。', 'warning');
+      }
+    }
+
     function updateSourceOverview() {
       const sourceType = getSourceType();
       const sourceName = getSourceName(sourceType);
@@ -2099,6 +2332,7 @@
       });
 
       initMobileSettings();
+      initBrowserImport();
     }
 
     function initDynamicOptions() {
@@ -2307,6 +2541,8 @@
     }
 
     function initCharts() {
+      if (chartsInitialized || !window.echarts) return;
+      chartsInitialized = true;
       charts.bar = echarts.init($('barChart'));
       charts.area = echarts.init($('areaChart'));
       charts.radar = echarts.init($('radarChart'));

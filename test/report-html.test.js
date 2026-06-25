@@ -47,6 +47,24 @@ test('renderReportHtml removes activity-utils.js and embeds activity helpers', (
   assert.match(html, /window\.CodexActivity = \{ ok: true \};/);
 });
 
+test('renderReportHtml removes browser-import.js and embeds browser import helpers', () => {
+  const template = [
+    '<html><head>',
+    '<script src="./browser-import.js"></script>',
+    '<script src="./report-data.js"></script>',
+    '</head><body></body></html>'
+  ].join('');
+
+  const html = renderReportHtml({
+    template,
+    reportData: { events: [] },
+    browserImportScript: 'window.AgentUsageBrowserImport = { ok: true };'
+  });
+
+  assert.equal(html.includes('./browser-import.js'), false);
+  assert.match(html, /window\.AgentUsageBrowserImport = \{ ok: true \};/);
+});
+
 test('renderReportHtml injects before the inline dashboard script', () => {
   const template = '<script src="./report-data.js"></script><script>const reportData = window.CODEX_REPORT_DATA || null;</script>';
   const html = renderReportHtml({ template, reportData: { events: [] } });
