@@ -77,3 +77,13 @@ test('report updates source cards from report source type', () => {
   assert.match(html, /function updateSourceCards/);
   assert.match(html, /source-card-active/);
 });
+
+test('report uses Claude-specific plan options and marks quota metrics unavailable for Claude Code', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /CLAUDE_PLANS/);
+  assert.match(html, /claudePlanPro/);
+  assert.match(html, /function isClaudeCodeSource/);
+  assert.match(html, /function hasQuotaSignals/);
+  assert.match(html, /quotaUnavailable/);
+});

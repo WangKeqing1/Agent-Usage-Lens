@@ -1218,6 +1218,7 @@
         limitNote: '按 Primary 5H 窗口估算',
         hits: '限额耗尽次数',
         hitsNote: 'Primary 使用率达到 99%+',
+        quotaUnavailable: 'Claude Code 日志不包含 Primary 配额信号',
         times: '次',
         barTitle: '每日消耗走势',
         barCaption: '按天聚合 Input / Output tokens',
@@ -1242,6 +1243,9 @@
         planPlus: 'ChatGPT Plus',
         planPro5x: 'ChatGPT Pro x5',
         planPro: 'ChatGPT Pro x20',
+        claudePlanPro: 'Claude Pro',
+        claudePlanMax5x: 'Claude Max 5x',
+        claudePlanMax20x: 'Claude Max 20x',
         inputShort: 'Input',
         outputShort: 'Output'
       },
@@ -1270,6 +1274,7 @@
         limitNote: 'Estimated from Primary 5H windows',
         hits: 'Limit depleted count',
         hitsNote: 'Primary usage reached 99%+',
+        quotaUnavailable: 'Claude Code logs do not include Primary quota signals',
         times: 'times',
         barTitle: 'Daily usage trend',
         barCaption: 'Daily Input / Output token totals',
@@ -1294,6 +1299,9 @@
         planPlus: 'ChatGPT Plus',
         planPro5x: 'ChatGPT Pro x5',
         planPro: 'ChatGPT Pro x20',
+        claudePlanPro: 'Claude Pro',
+        claudePlanMax5x: 'Claude Max 5x',
+        claudePlanMax20x: 'Claude Max 20x',
         inputShort: 'Input',
         outputShort: 'Output'
       }
@@ -1320,10 +1328,26 @@
       CN: { label: 'China', currency: 'CNY', plus: 145, pro5x: 725, pro: 1450, taxRate: 0 }
     };
 
-    const PLANS = {
+    const CHATGPT_PLANS = {
       plus: { nameKey: 'planPlus' },
       pro5x: { nameKey: 'planPro5x' },
       pro: { nameKey: 'planPro' }
+    };
+
+    const CLAUDE_PLANS = {
+      claudePro: { nameKey: 'claudePlanPro' },
+      claudeMax5x: { nameKey: 'claudePlanMax5x' },
+      claudeMax20x: { nameKey: 'claudePlanMax20x' }
+    };
+
+    const CLAUDE_REGIONAL_PRICING = {
+      US: { label: 'US', currency: 'USD', claudePro: 20, claudeMax5x: 100, claudeMax20x: 200, taxRate: 8 },
+      JP: { label: 'Japan', currency: 'JPY', claudePro: 3000, claudeMax5x: 16800, claudeMax20x: 30000, taxRate: 0 },
+      TR: { label: 'Turkey', currency: 'TRY', claudePro: 499.99, claudeMax5x: 2499.99, claudeMax20x: 4999.99, taxRate: 0 },
+      NG: { label: 'Nigeria', currency: 'NGN', claudePro: 15000, claudeMax5x: 75000, claudeMax20x: 150000, taxRate: 0 },
+      EU: { label: 'Europe', currency: 'EUR', claudePro: 22.99, claudeMax5x: 114.99, claudeMax20x: 229.99, taxRate: 0 },
+      UK: { label: 'UK', currency: 'GBP', claudePro: 19.99, claudeMax5x: 99.99, claudeMax20x: 199.99, taxRate: 0 },
+      CN: { label: 'China', currency: 'CNY', claudePro: 145, claudeMax5x: 725, claudeMax20x: 1450, taxRate: 0 }
     };
 
     const PLATFORMS = {
@@ -1359,7 +1383,41 @@
       return document.getElementById(id);
     }
 
+    function getSourceType() {
+      return reportData?.sourceType || 'codex';
+    }
+
+    function isClaudeCodeSource() {
+      return getSourceType() === 'claude-code';
+    }
+
+    function hasQuotaSignals() {
+      return rawEvents.some((event) => event[4] !== null && event[4] !== undefined);
+    }
+
+    function getPlanCatalog() {
+      return isClaudeCodeSource() ? CLAUDE_PLANS : CHATGPT_PLANS;
+    }
+
+    function getRegionalPricingTable() {
+      return isClaudeCodeSource() ? CLAUDE_REGIONAL_PRICING : REGIONAL_PRICING;
+    }
+
+    function getDefaultPlanForSource() {
+      return isClaudeCodeSource() ? 'claudePro' : 'plus';
+    }
+
+    function normalizeCurrentPlan() {
+      if (!Object.hasOwn(getPlanCatalog(), currentPlan)) {
+        currentPlan = getDefaultPlanForSource();
+      }
+    }
+
     function detectPlan() {
+      if (isClaudeCodeSource()) {
+        return getDefaultPlanForSource();
+      }
+
       const windows = {};
       for (const event of rawEvents) {
         const [, , , costUsd, primaryPercent, primaryReset] = event;
@@ -1383,7 +1441,7 @@
 
       if (avg > 100) return 'pro5x';
       if (avg > 50) return 'pro';
-      return 'plus';
+      return getDefaultPlanForSource();
     }
 
     const bitSelectRegistry = new Map();
@@ -1646,7 +1704,7 @@
     }
 
     function setGlobalControlOptions() {
-      setMirroredOptions(globalControlGroups.region, Object.entries(REGIONAL_PRICING).map(([value, data]) => ({
+      setMirroredOptions(globalControlGroups.region, Object.entries(getRegionalPricingTable()).map(([value, data]) => ({
         value,
         label: data.label
       })), currentRegion);
@@ -1694,7 +1752,8 @@
     }
 
     function getPlanCostUSD(planKey) {
-      const regionData = REGIONAL_PRICING[currentRegion];
+      const regionalPricing = getRegionalPricingTable();
+      const regionData = regionalPricing[currentRegion] || Object.values(regionalPricing)[0];
       const currencyData = CURRENCIES[regionData.currency];
       const localCost = regionData[planKey] * (1 + (regionData.taxRate || 0) / 100);
       return localCost / currencyData.rate;
@@ -1702,11 +1761,12 @@
 
     function getPlanOptions() {
       const text = i18n[currentLang];
-      const regionData = REGIONAL_PRICING[currentRegion];
+      const regionalPricing = getRegionalPricingTable();
+      const regionData = regionalPricing[currentRegion] || Object.values(regionalPricing)[0];
       const currencyData = CURRENCIES[regionData.currency];
       const month = currentLang === 'zh' ? '月' : 'mo';
 
-      return Object.entries(PLANS).map(([value, plan]) => {
+      return Object.entries(getPlanCatalog()).map(([value, plan]) => {
         const localCost = Math.round(regionData[value] * (1 + (regionData.taxRate || 0) / 100) * 100) / 100;
         const price = ['JPY', 'TRY', 'NGN'].includes(regionData.currency)
           ? `${localCost} ${regionData.currency}`
@@ -1902,6 +1962,7 @@
     }
 
     function initDynamicOptions() {
+      normalizeCurrentPlan();
       setMirroredOptions(globalControlGroups.plan, getPlanOptions(), currentPlan);
       setMirroredOptions(globalControlGroups.currency, Object.entries(CURRENCIES).map(([value, data]) => ({
         value,
@@ -2110,6 +2171,17 @@
       });
     }
 
+    function updateQuotaMetricLabels() {
+      const text = i18n[currentLang];
+      const quotaSignalsAvailable = hasQuotaSignals();
+      document.querySelectorAll('[data-i18n="limitNote"]').forEach((node) => {
+        node.textContent = quotaSignalsAvailable ? text.limitNote : text.quotaUnavailable;
+      });
+      document.querySelectorAll('[data-i18n="hitsNote"]').forEach((node) => {
+        node.textContent = quotaSignalsAvailable ? text.hitsNote : text.quotaUnavailable;
+      });
+    }
+
     function updateMetrics(state) {
       const currency = CURRENCIES[currentCurrency];
       const summary = reportData?.summary || {};
@@ -2120,14 +2192,16 @@
       const subCostUsd = getPlanCostUSD(currentPlan) * monthsActive;
       const savings = Math.max(0, state.totals.costUsd - subCostUsd) * currency.rate;
       const limitStats = getLimitStats(state.primaryWindows);
+      const quotaSignalsAvailable = hasQuotaSignals();
 
       $('currencySymbol').textContent = currency.symbol;
-      $('limitSymbol').textContent = currency.symbol;
       $('savingsVal').textContent = formatCurrencyValue(savings);
       $('tokensVal').textContent = formatCompactNumber(summary.totalTokens || state.totals.input + state.totals.output);
       $('tokenSplit').textContent = `${i18n[currentLang].inputShort} ${formatCompactNumber(summary.inputTokens || state.totals.input)} / ${i18n[currentLang].outputShort} ${formatCompactNumber(summary.outputTokens || state.totals.output)}`;
-      $('limitVal').textContent = formatCurrencyValue(limitStats.avgLimitUsd * currency.rate);
-      $('hitsVal').textContent = formatPlainNumber(limitStats.hits);
+      $('limitSymbol').textContent = quotaSignalsAvailable ? currency.symbol : '';
+      $('limitVal').textContent = quotaSignalsAvailable ? formatCurrencyValue(limitStats.avgLimitUsd * currency.rate) : '--';
+      $('hitsVal').textContent = quotaSignalsAvailable ? formatPlainNumber(limitStats.hits) : '--';
+      updateQuotaMetricLabels();
 
       return { daysActive, subCostUsd };
     }

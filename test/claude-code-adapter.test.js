@@ -6,6 +6,7 @@ const test = require('node:test');
 
 const {
   collectEventsFromDirectory,
+  estimateClaudeApiCostUsd,
   findJsonlFiles,
   parseUsageLine
 } = require('../src/adapters/claude-code');
@@ -15,6 +16,7 @@ function makeClaudeUsageEvent(overrides = {}) {
     timestamp: overrides.timestamp || '2026-06-25T04:00:00.000Z',
     type: 'assistant',
     message: {
+      model: overrides.model || 'claude-opus-4-8',
       usage: {
         input_tokens: overrides.inputTokens ?? 10,
         cache_creation_input_tokens: overrides.cacheCreationInputTokens ?? 20,
@@ -31,10 +33,30 @@ test('parseUsageLine returns a named Claude Code usage event', () => {
     source: 'claude-code',
     inputTokens: 60,
     outputTokens: 7,
-    estimatedApiCostUsd: 0,
+    estimatedApiCostUsd: 0.000365,
     primaryUsedPercent: null,
     primaryResetsAt: null
   });
+});
+
+test('estimateClaudeApiCostUsd prices input, cache write, cache read, and output by model family', () => {
+  assert.equal(estimateClaudeApiCostUsd({
+    model: 'claude-opus-4-8',
+    usage: {
+      input_tokens: 1000000,
+      cache_creation_input_tokens: 1000000,
+      cache_read_input_tokens: 1000000,
+      output_tokens: 1000000
+    }
+  }), 36.75);
+
+  assert.equal(estimateClaudeApiCostUsd({
+    model: 'claude-unknown',
+    usage: {
+      input_tokens: 1000000,
+      output_tokens: 1000000
+    }
+  }), 0);
 });
 
 test('parseUsageLine skips malformed, irrelevant, and untimestamped lines', () => {

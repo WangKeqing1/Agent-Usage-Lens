@@ -81,6 +81,7 @@ test('runCli generates a Claude Code report from explicit sessions path', async 
     timestamp: '2026-06-25T04:00:00.000Z',
     type: 'assistant',
     message: {
+      model: 'claude-opus-4-8',
       usage: {
         input_tokens: 10,
         cache_creation_input_tokens: 20,
@@ -99,5 +100,5 @@ test('runCli generates a Claude Code report from explicit sessions path', async 
   assert.match(output.join(''), /Events: 1/);
   const html = fs.readFileSync(outputPath, 'utf8');
   assert.match(html, /"sourceType":"claude-code"/);
-  assert.match(html, /\[1782360000000,60,7,0,null,null\]/);
+  assert.match(html, /\[1782360000000,60,7,0\.000365,null,null\]/);
 });
