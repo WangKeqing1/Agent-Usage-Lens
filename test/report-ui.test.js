@@ -68,3 +68,12 @@ test('report shows future data source placeholders and usage hint panel', () => 
   assert.match(html, /id="primaryRemaining"/);
   assert.match(html, /id="primaryReset"/);
 });
+
+test('report updates source cards from report source type', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /data-source-card="codex"/);
+  assert.match(html, /data-source-card="claude-code"/);
+  assert.match(html, /function updateSourceCards/);
+  assert.match(html, /source-card-active/);
+});

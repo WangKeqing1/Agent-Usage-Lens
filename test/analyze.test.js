@@ -132,6 +132,7 @@ test('serializeReportData emits a window assignment that can run in a browser', 
 test('parseArgs supports defaults and explicit sessions/output/pretty options', () => {
   assert.deepEqual(parseArgs(['report', '--sessions', 'custom', '--output', 'report.html', '--pretty']), {
     command: 'report',
+    sourceType: 'codex',
     sessionsDir: 'custom',
     outputPath: 'report.html',
     pretty: true,

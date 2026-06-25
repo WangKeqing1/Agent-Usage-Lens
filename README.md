@@ -16,6 +16,12 @@ Generate a local report:
 node analyze.js report --yes
 ```
 
+Generate a Claude Code report:
+
+```powershell
+node analyze.js report --source claude-code --yes
+```
+
 Use an explicit sessions directory:
 
 ```powershell
@@ -38,6 +44,11 @@ node analyze.js watch
 
 - Windows: `%USERPROFILE%\.codex\sessions`
 - macOS/Linux: `~/.codex/sessions`
+
+## Default Claude Code Paths
+
+- Windows: `%USERPROFILE%\.claude\projects`
+- macOS/Linux: `~/.claude/projects`
 
 ## Development
 

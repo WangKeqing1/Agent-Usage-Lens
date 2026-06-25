@@ -7,7 +7,7 @@ function getLatestPrimarySnapshot(reportData) {
   if (!latest) {
     return {
       available: false,
-      reason: 'No Primary quota data was found in the scanned Codex events.'
+      reason: 'No Primary quota data was found in the scanned events.'
     };
   }
 
@@ -34,7 +34,7 @@ function formatStatusSnapshot(snapshot) {
     : 'Reset: unavailable';
 
   return [
-    `Codex Primary remaining: ${snapshot.remainingPercent}%`,
+    `Primary remaining: ${snapshot.remainingPercent}%`,
     `Used: ${snapshot.usedPercent}%`,
     resetText,
     ''

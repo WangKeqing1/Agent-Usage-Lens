@@ -2,17 +2,24 @@ const fs = require('node:fs');
 const readline = require('node:readline/promises');
 const { stdin: defaultStdin, stdout: defaultStdout } = require('node:process');
 
-const { collectEventsFromDirectory } = require('./adapters/codex');
+const { collectEventsFromDirectory: collectCodexEventsFromDirectory } = require('./adapters/codex');
+const { collectEventsFromDirectory: collectClaudeCodeEventsFromDirectory } = require('./adapters/claude-code');
 const { buildReportData } = require('./report-data');
-const { resolveSessionsDir } = require('./paths');
+const { resolveSessionsDir, resolveSourceDir } = require('./paths');
 const { formatStatusSnapshot, getLatestPrimarySnapshot } = require('./status');
 
 const DEFAULT_OUTPUT_PATH = 'agent-usage-report.html';
 const DEFAULT_SESSIONS_DIR = resolveSessionsDir();
+const SOURCE_LABELS = {
+  codex: 'Codex',
+  'claude-code': 'Claude Code'
+};
+const SOURCE_TYPES = new Set(Object.keys(SOURCE_LABELS));
 
 function parseArgs(argv) {
   const options = {
     command: 'report',
+    sourceType: 'codex',
     sessionsDir: null,
     outputPath: DEFAULT_OUTPUT_PATH,
     pretty: false,
@@ -31,6 +38,12 @@ function parseArgs(argv) {
     const arg = args[i];
     if (arg === '--sessions') {
       options.sessionsDir = args[++i];
+    } else if (arg === '--source') {
+      const sourceType = args[++i];
+      if (!SOURCE_TYPES.has(sourceType)) {
+        throw new Error(`Unknown source: ${sourceType}`);
+      }
+      options.sourceType = sourceType;
     } else if (arg === '--output') {
       options.outputPath = args[++i];
     } else if (arg === '--pretty') {
@@ -57,7 +70,8 @@ function printHelp(output = process.stdout) {
     '  watch    Start explicit temporary observation mode (planned)',
     '',
     'Options:',
-    '  --sessions <path>  Codex sessions directory',
+    '  --source <type>    Data source: codex, claude-code. Default: codex',
+    '  --sessions <path>  Source log directory override',
     `  --output <path>    Output HTML file, default: ${DEFAULT_OUTPUT_PATH}`,
     '  --pretty           Pretty-print embedded report data',
     '  -y, --yes          Skip confirmation prompts',
@@ -76,9 +90,14 @@ async function promptForConfirmation({ stdin = defaultStdin, stdout = defaultStd
   }
 }
 
-function printTrustNotice({ output, sessionsDir }) {
+function getSourceLabel(sourceType) {
+  return SOURCE_LABELS[sourceType] || sourceType || 'Codex';
+}
+
+function printTrustNotice({ output, sessionsDir, sourceType = 'codex' }) {
+  const sourceLabel = getSourceLabel(sourceType);
   output.write([
-    `Found Codex sessions: ${sessionsDir}`,
+    `Found ${sourceLabel} data: ${sessionsDir}`,
     '',
     'This tool will read this directory locally and generate a static HTML report.',
     'No server will be started. No data will be uploaded.',
@@ -86,13 +105,27 @@ function printTrustNotice({ output, sessionsDir }) {
   ].join('\n'));
 }
 
-async function buildCodexReport({ sessionsDir, generatedAt = new Date() }) {
+function getEventCollector(sourceType) {
+  if (sourceType === 'claude-code') {
+    return collectClaudeCodeEventsFromDirectory;
+  }
+
+  return collectCodexEventsFromDirectory;
+}
+
+async function buildReport({ sourceType = 'codex', sessionsDir, generatedAt = new Date() }) {
+  const collectEventsFromDirectory = getEventCollector(sourceType);
   const events = await collectEventsFromDirectory(sessionsDir);
   return buildReportData({
     events,
     generatedAt,
-    sourceDir: sessionsDir
+    sourceDir: sessionsDir,
+    sourceType
   });
+}
+
+async function buildCodexReport({ sessionsDir, generatedAt = new Date() }) {
+  return buildReport({ sourceType: 'codex', sessionsDir, generatedAt });
 }
 
 async function runCli(argv = process.argv.slice(2), deps = {}) {
@@ -113,14 +146,17 @@ async function runCli(argv = process.argv.slice(2), deps = {}) {
     return 0;
   }
 
-  const sessionsDir = resolveSessionsDir({ explicitSessionsDir: options.sessionsDir });
+  const sessionsDir = resolveSourceDir({
+    sourceType: options.sourceType,
+    explicitSessionsDir: options.sessionsDir
+  });
   if (!existsSync(sessionsDir)) {
-    stderr.write(`Sessions directory not found: ${sessionsDir}\nPass --sessions <path> to choose a Codex sessions directory.\n`);
+    stderr.write(`Source directory not found: ${sessionsDir}\nPass --sessions <path> to choose a ${getSourceLabel(options.sourceType)} log directory.\n`);
     return 1;
   }
 
   if (!options.yes) {
-    printTrustNotice({ output: stdout, sessionsDir });
+    printTrustNotice({ output: stdout, sessionsDir, sourceType: options.sourceType });
     const confirmed = await confirm({ stdin: deps.stdin, stdout });
     if (!confirmed) {
       stdout.write('No report was generated.\n');
@@ -128,7 +164,7 @@ async function runCli(argv = process.argv.slice(2), deps = {}) {
     }
   }
 
-  const reportData = await buildCodexReport({ sessionsDir });
+  const reportData = await buildReport({ sourceType: options.sourceType, sessionsDir });
 
   if (options.command === 'status') {
     stdout.write(formatStatusSnapshot(getLatestPrimarySnapshot(reportData)));
@@ -156,6 +192,7 @@ async function main(argv = process.argv.slice(2)) {
 module.exports = {
   DEFAULT_OUTPUT_PATH,
   DEFAULT_SESSIONS_DIR,
+  buildReport,
   buildCodexReport,
   main,
   parseArgs,

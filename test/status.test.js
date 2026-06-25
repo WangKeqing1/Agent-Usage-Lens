@@ -26,7 +26,7 @@ test('getLatestPrimarySnapshot returns remaining percentage and reset date', () 
 test('getLatestPrimarySnapshot returns unavailable when no quota data exists', () => {
   assert.deepEqual(getLatestPrimarySnapshot({ events: [[1, 2, 3, 4, null, null]] }), {
     available: false,
-    reason: 'No Primary quota data was found in the scanned Codex events.'
+    reason: 'No Primary quota data was found in the scanned events.'
   });
 });
 
@@ -37,5 +37,5 @@ test('formatStatusSnapshot prints useful terminal text', () => {
     remainingPercent: 26,
     resetsAt: 1782362949,
     resetsAtIso: '2026-06-25T03:29:09.000Z'
-  }), /Codex Primary remaining: 26%/);
+  }), /Primary remaining: 26%/);
 });

@@ -1048,19 +1048,19 @@
       </section>
 
       <section class="source-grid" aria-label="Data sources">
-        <article class="source-card source-card-active">
+        <article class="source-card source-card-active" data-source-card="codex">
           <span>Codex</span>
           <strong>Active</strong>
         </article>
-        <article class="source-card" aria-disabled="true">
+        <article class="source-card" data-source-card="claude-code" aria-disabled="true">
           <span>Claude Code</span>
           <strong>Planned</strong>
         </article>
-        <article class="source-card" aria-disabled="true">
+        <article class="source-card" data-source-card="cursor" aria-disabled="true">
           <span>Cursor</span>
           <strong>Planned</strong>
         </article>
-        <article class="source-card" aria-disabled="true">
+        <article class="source-card" data-source-card="custom-jsonl" aria-disabled="true">
           <span>Custom JSONL</span>
           <strong>Planned</strong>
         </article>
@@ -1740,11 +1740,32 @@
       updateSourceOverview();
     }
 
+    function getSourceName(sourceType) {
+      if (sourceType === 'claude-code') return 'Claude Code';
+      if (sourceType === 'codex') return 'Codex';
+      return sourceType || 'Codex';
+    }
+
+    function updateSourceCards(sourceType) {
+      document.querySelectorAll('[data-source-card]').forEach((card) => {
+        const isActive = card.dataset.sourceCard === sourceType;
+        card.classList.toggle('source-card-active', isActive);
+        card.setAttribute('aria-disabled', isActive ? 'false' : 'true');
+
+        const badge = card.querySelector('strong');
+        if (badge) {
+          badge.textContent = isActive ? 'Active' : 'Planned';
+        }
+      });
+    }
+
     function updateSourceOverview() {
-      const sourceName = reportData?.sourceType === 'codex' ? 'Codex' : (reportData?.sourceType || 'Codex');
+      const sourceType = reportData?.sourceType || 'codex';
+      const sourceName = getSourceName(sourceType);
       const sourceDir = reportData?.sourceDir || '--';
       setNodeText('sourceType', sourceName);
       setNodeText('sourcePath', sourceDir);
+      updateSourceCards(sourceType);
 
       const latestQuotaEvent = [...rawEvents].reverse().find((event) => event[4] !== null && event[4] !== undefined);
       if (!latestQuotaEvent) {
