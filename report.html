@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Codex Pro Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="./report-data.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090b10;
+      --bg-raised: #0d1119;
+      --surface: rgba(18, 24, 34, 0.92);
+      --surface-soft: rgba(26, 34, 48, 0.78);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --quiet: #64748b;
+      --accent: #67e8f9;
+      --primary: #818cf8;
+      --secondary: #c084fc;
+      --good: #34d399;
+      --warn: #fb7185;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.92), var(--bg) 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+    }
+
+    button,
+    select {
+      font: inherit;
+    }
+
+    .page {
+      width: min(100%, 1440px);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 20px;
+      align-items: end;
+      padding: 18px 0 6px;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 4px 0;
+      font-size: clamp(30px, 4vw, 46px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(140px, 1fr));
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .control {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .control span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 34px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+    }
+
+    select:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card,
+    .panel,
+    .empty-state {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .card {
+      min-height: 136px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .card-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .card-heading i {
+      flex: 0 0 auto;
+      color: var(--quiet);
+    }
+
+    .metric {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-main {
+      overflow-wrap: anywhere;
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .metric-unit {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .metric-note {
+      min-height: 20px;
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    .good {
+      color: var(--good);
+    }
+
+    .primary {
+      color: var(--primary);
+    }
+
+    .secondary {
+      color: var(--secondary);
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+      gap: 14px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 44px;
+      margin-bottom: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .panel-caption {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 340px;
+    }
+
+    .chart.tall {
+      height: 390px;
+    }
+
+    .empty-state {
+      padding: 28px;
+      color: var(--muted);
+    }
+
+    .empty-state strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 18px;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .footnote {
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1180px) {
+      .controls {
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 860px) {
+      .page {
+        padding: 16px;
+      }
+
+      .topbar,
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .meta {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 620px) {
+      h1 {
+        font-size: 32px;
+      }
+
+      .controls,
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .metric-main {
+        font-size: 30px;
+      }
+
+      .chart,
+      .chart.tall {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="shell">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow" data-i18n="eyebrow">Local Codex Usage</div>
+          <h1 data-i18n="title">Codex Pro Analytics</h1>
+          <p class="subtitle" data-i18n="subtitle">动态计费、Token 消耗与 Primary 限额观察面板</p>
+        </div>
+        <div class="meta" aria-label="Report metadata">
+          <span class="pill" id="generatedAt">Generated: --</span>
+          <span class="pill" id="dateRange">Range: --</span>
+          <span class="pill" id="eventCount">Events: --</span>
+        </div>
+      </header>
+
+      <section class="controls" aria-label="Dashboard controls">
+        <label class="control" for="regionSelect">
+          <span data-i18n="regionLabel">区域价格</span>
+          <select id="regionSelect"></select>
+        </label>
+        <label class="control" for="platformSelect">
+          <span data-i18n="platformLabel">平台</span>
+          <select id="platformSelect"></select>
+        </label>
+        <label class="control" for="planSelect">
+          <span data-i18n="planLabel">订阅方案</span>
+          <select id="planSelect"></select>
+        </label>
+        <label class="control" for="currencySelect">
+          <span data-i18n="currencyLabel">显示货币</span>
+          <select id="currencySelect"></select>
+        </label>
+        <label class="control" for="langSelect">
+          <span data-i18n="langLabel">语言</span>
+          <select id="langSelect"></select>
+        </label>
+        <label class="control" for="radarDateSelect">
+          <span data-i18n="activityDateLabel">作息日期</span>
+          <select id="radarDateSelect"></select>
+        </label>
+      </section>
+
+      <section class="empty-state" id="emptyState" role="status" hidden>
+        <strong data-i18n="emptyTitle">等待报告数据</strong>
+        <span id="emptyStateText">Run node analyze.js, then reopen this page.</span>
+      </section>
+
+      <section class="metrics" aria-label="Key metrics">
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="savings">累计节约成本</span>
+            <i data-lucide="piggy-bank" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-unit" id="currencySymbol">¥</span>
+            <span class="metric-main good" id="savingsVal">0.00</span>
+          </div>
+          <div class="metric-note" data-i18n="savingsNote">对比 API 估算成本</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="tokens">总处理 Tokens</span>
+            <i data-lucide="activity" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-main primary" id="tokensVal">0</span>
+          </div>
+          <div class="metric-note" id="tokenSplit">Input -- / Output --</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="limitAvg">限额估算均值</span>
+            <i data-lucide="gauge" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-unit" id="limitSymbol">¥</span>
+            <span class="metric-main secondary" id="limitVal">0.00</span>
+          </div>
+          <div class="metric-note" data-i18n="limitNote">按 Primary 5H 窗口估算</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="hits">限额耗尽次数</span>
+            <i data-lucide="alert-triangle" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-main warn" id="hitsVal">0</span>
+            <span class="metric-unit" data-i18n="times">次</span>
+          </div>
+          <div class="metric-note" data-i18n="hitsNote">Primary 使用率达到 99%+</div>
+        </article>
+      </section>
+
+      <section class="grid-2">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="barTitle">每日消耗走势</h2>
+              <p class="panel-caption" data-i18n="barCaption">Input / Output tokens by day</p>
+            </div>
+          </div>
+          <div id="barChart" class="chart" data-chart role="img" aria-label="Daily input and output token chart"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="areaTitle">累计节省成本增长</h2>
+              <p class="panel-caption" data-i18n="areaCaption">Estimated API cost minus subscription cost</p>
+            </div>
+          </div>
+          <div id="areaChart" class="chart" data-chart role="img" aria-label="Cumulative savings chart"></div>
+        </article>
+      </section>
+
+      <section class="grid-3">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="radarTitle">24 小时编码作息</h2>
+              <p class="panel-caption" data-i18n="radarCaption">Hourly token distribution</p>
+            </div>
+          </div>
+          <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="scatterTitle">Primary 额度时间线</h2>
+              <p class="panel-caption" data-i18n="scatterCaption">5-minute resampled usage percent, zoomable</p>
+            </div>
+          </div>
+          <div id="scatterChart" class="chart tall" data-chart role="img" aria-label="Primary rate limit usage timeline"></div>
+        </article>
+      </section>
+
+      <p class="footnote" data-i18n="pricingDisclaimer">订阅价格受区域、汇率和平台政策影响；本页仅用于本地估算。</p>
+    </div>
+  </main>
+
+  <script>
+    const reportData = window.CODEX_REPORT_DATA || null;
+    const rawEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+
+    const i18n = {
+      zh: {
+        eyebrow: 'Local Codex Usage',
+        title: 'Codex Pro Analytics',
+        subtitle: '动态计费、Token 消耗与 Primary 限额观察面板',
+        regionLabel: '区域价格',
+        platformLabel: '平台',
+        planLabel: '订阅方案',
+        currencyLabel: '显示货币',
+        langLabel: '语言',
+        activityDateLabel: '作息日期',
+        emptyTitle: '等待报告数据',
+        missingData: '未找到 report-data.js。请先运行 node analyze.js，然后重新打开本页。',
+        emptyData: '所选 Codex sessions 目录中没有找到 token usage 事件。',
+        missingCharts: '图表库没有加载成功。请检查网络后重新打开本页。',
+        savings: '累计节约成本',
+        savingsNote: '对比 API 估算成本',
+        tokens: '总处理 Tokens',
+        limitAvg: '限额估算均值',
+        limitNote: '按 Primary 5H 窗口估算',
+        hits: '限额耗尽次数',
+        hitsNote: 'Primary 使用率达到 99%+',
+        times: '次',
+        barTitle: '每日消耗走势',
+        barCaption: '按天聚合 Input / Output tokens',
+        areaTitle: '累计节省成本增长',
+        areaCaption: 'API 估算成本减订阅成本',
+        radarTitle: '24 小时编码作息',
+        radarCaption: '按小时聚合 token 活动',
+        scatterTitle: 'Primary 额度时间线',
+        scatterCaption: '每 5 分钟重采样，支持缩放',
+        pricingDisclaimer: '订阅价格受区域、汇率和平台政策影响；本页仅用于本地估算。',
+        input: 'Input',
+        output: 'Output',
+        netSavings: '净节约',
+        normal: '正常',
+        peakLimit: '极限峰值',
+        used: '已使用',
+        allTime: '全部时间',
+        generated: '生成',
+        range: '范围',
+        events: '事件',
+        planPlus: 'ChatGPT Plus',
+        planPro5x: 'ChatGPT Pro x5',
+        planPro: 'ChatGPT Pro x20',
+        inputShort: 'Input',
+        outputShort: 'Output'
+      },
+      en: {
+        eyebrow: 'Local Codex Usage',
+        title: 'Codex Pro Analytics',
+        subtitle: 'Dynamic billing, token usage, and Primary rate-limit analytics',
+        regionLabel: 'Region pricing',
+        platformLabel: 'Platform',
+        planLabel: 'Subscription',
+        currencyLabel: 'Currency',
+        langLabel: 'Language',
+        activityDateLabel: 'Activity date',
+        emptyTitle: 'Waiting for report data',
+        missingData: 'report-data.js was not found. Run node analyze.js, then reopen this page.',
+        emptyData: 'No token usage events were found in the selected Codex sessions directory.',
+        missingCharts: 'The chart library did not load. Check your network and reopen this page.',
+        savings: 'Cumulative savings',
+        savingsNote: 'Compared with estimated API cost',
+        tokens: 'Total processed tokens',
+        limitAvg: 'Estimated limit average',
+        limitNote: 'Estimated from Primary 5H windows',
+        hits: 'Limit depleted count',
+        hitsNote: 'Primary usage reached 99%+',
+        times: 'times',
+        barTitle: 'Daily usage trend',
+        barCaption: 'Daily Input / Output token totals',
+        areaTitle: 'Cumulative savings growth',
+        areaCaption: 'Estimated API cost minus subscription cost',
+        radarTitle: '24-hour coding pattern',
+        radarCaption: 'Hourly token activity',
+        scatterTitle: 'Primary limit timeline',
+        scatterCaption: '5-minute resampling, zoomable',
+        pricingDisclaimer: 'Subscription prices vary by region, exchange rate, and platform policy; this page is a local estimate only.',
+        input: 'Input',
+        output: 'Output',
+        netSavings: 'Net savings',
+        normal: 'Normal',
+        peakLimit: 'Peak limit',
+        used: 'Used',
+        allTime: 'All time',
+        generated: 'Generated',
+        range: 'Range',
+        events: 'Events',
+        planPlus: 'ChatGPT Plus',
+        planPro5x: 'ChatGPT Pro x5',
+        planPro: 'ChatGPT Pro x20',
+        inputShort: 'Input',
+        outputShort: 'Output'
+      }
+    };
+
+    const CURRENCIES = {
+      USD: { label: { zh: 'USD ($)', en: 'USD ($)' }, rate: 1.0, symbol: '$' },
+      CNY: { label: { zh: 'CNY (¥)', en: 'CNY (¥)' }, rate: 7.2, symbol: '¥' },
+      JPY: { label: { zh: 'JPY (¥)', en: 'JPY (¥)' }, rate: 150.0, symbol: '¥' },
+      EUR: { label: { zh: 'EUR (€)', en: 'EUR (€)' }, rate: 0.93, symbol: '€' },
+      GBP: { label: { zh: 'GBP (£)', en: 'GBP (£)' }, rate: 0.79, symbol: '£' },
+      TRY: { label: { zh: 'TRY (₺)', en: 'TRY (₺)' }, rate: 33.0, symbol: '₺' },
+      NGN: { label: { zh: 'NGN (₦)', en: 'NGN (₦)' }, rate: 1500.0, symbol: '₦' },
+      EGP: { label: { zh: 'EGP (E£)', en: 'EGP (E£)' }, rate: 48.0, symbol: 'E£' }
+    };
+
+    const REGIONAL_PRICING = {
+      US: { label: 'US', currency: 'USD', plus: 20, pro5x: 100, pro: 200, taxRate: 8 },
+      JP: { label: 'Japan', currency: 'JPY', plus: 3000, pro5x: 16800, pro: 30000, taxRate: 0 },
+      TR: { label: 'Turkey', currency: 'TRY', plus: 499.99, pro5x: 2499.99, pro: 4999.99, taxRate: 0 },
+      NG: { label: 'Nigeria', currency: 'NGN', plus: 15000, pro5x: 75000, pro: 150000, taxRate: 0 },
+      EU: { label: 'Europe', currency: 'EUR', plus: 22.99, pro5x: 114.99, pro: 229.99, taxRate: 0 },
+      UK: { label: 'UK', currency: 'GBP', plus: 19.99, pro5x: 99.99, pro: 199.99, taxRate: 0 },
+      CN: { label: 'China', currency: 'CNY', plus: 145, pro5x: 725, pro: 1450, taxRate: 0 }
+    };
+
+    const PLANS = {
+      plus: { nameKey: 'planPlus' },
+      pro5x: { nameKey: 'planPro5x' },
+      pro: { nameKey: 'planPro' }
+    };
+
+    const PLATFORMS = {
+      web: { label: 'Web' },
+      ios: { label: 'iOS App Store' },
+      android: { label: 'Google Play' }
+    };
+
+    const LANGS = {
+      zh: { label: { zh: '中文', en: '中文' } },
+      en: { label: { zh: 'English', en: 'English' } }
+    };
+
+    let currentLang = 'zh';
+    let currentCurrency = 'CNY';
+    let currentRegion = 'US';
+    let currentPlatform = 'web';
+    let currentPlan = detectPlan();
+    let currentRadarDate = 'all';
+
+    const charts = {};
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+
+    function detectPlan() {
+      const windows = {};
+      for (const event of rawEvents) {
+        const [, , , costUsd, primaryPercent, primaryReset] = event;
+        if (!primaryReset || primaryPercent === null) continue;
+        windows[primaryReset] ||= { costUsd: 0, minPercent: 100, maxPercent: 0 };
+        windows[primaryReset].costUsd += costUsd || 0;
+        windows[primaryReset].minPercent = Math.min(windows[primaryReset].minPercent, primaryPercent);
+        windows[primaryReset].maxPercent = Math.max(windows[primaryReset].maxPercent, primaryPercent);
+      }
+
+      const estimates = Object.values(windows)
+        .map((windowData) => {
+          const delta = windowData.maxPercent - windowData.minPercent;
+          return delta > 0 ? windowData.costUsd / (delta / 100) : 0;
+        })
+        .filter((value) => value > 0 && value < 2000);
+
+      const avg = estimates.length
+        ? estimates.reduce((sum, value) => sum + value, 0) / estimates.length
+        : 0;
+
+      if (avg > 100) return 'pro5x';
+      if (avg > 50) return 'pro';
+      return 'plus';
+    }
+
+    function setOptions(select, options, selectedValue) {
+      select.innerHTML = '';
+      for (const option of options) {
+        const node = document.createElement('option');
+        node.value = option.value;
+        node.textContent = option.label;
+        if (option.value === selectedValue) node.selected = true;
+        select.appendChild(node);
+      }
+    }
+
+    function formatDateKey(time) {
+      const date = new Date(time);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDateTime(value) {
+      if (!value) return '--';
+      const date = new Date(value);
+      return date.toLocaleString(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatCompactNumber(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        notation: value >= 100000 ? 'compact' : 'standard',
+        maximumFractionDigits: value >= 100000 ? 2 : 0
+      }).format(value || 0);
+    }
+
+    function formatPlainNumber(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US').format(value || 0);
+    }
+
+    function formatCurrencyValue(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value || 0);
+    }
+
+    function getPlanCostUSD(planKey) {
+      const regionData = REGIONAL_PRICING[currentRegion];
+      const currencyData = CURRENCIES[regionData.currency];
+      const localCost = regionData[planKey] * (1 + (regionData.taxRate || 0) / 100);
+      return localCost / currencyData.rate;
+    }
+
+    function getPlanOptions() {
+      const text = i18n[currentLang];
+      const regionData = REGIONAL_PRICING[currentRegion];
+      const currencyData = CURRENCIES[regionData.currency];
+      const month = currentLang === 'zh' ? '月' : 'mo';
+
+      return Object.entries(PLANS).map(([value, plan]) => {
+        const localCost = Math.round(regionData[value] * (1 + (regionData.taxRate || 0) / 100) * 100) / 100;
+        const price = ['JPY', 'TRY', 'NGN'].includes(regionData.currency)
+          ? `${localCost} ${regionData.currency}`
+          : `${currencyData.symbol}${localCost}`;
+        return {
+          value,
+          label: `${text[plan.nameKey]} (${price}/${month})`
+        };
+      });
+    }
+
+    function getAvailableDates() {
+      return Array.from(new Set(rawEvents.map((event) => formatDateKey(event[0])))).sort();
+    }
+
+    function updateMeta() {
+      const text = i18n[currentLang];
+      const summary = reportData?.summary || {};
+      const first = summary.firstEventAt || (rawEvents[0] ? new Date(rawEvents[0][0]).toISOString() : null);
+      const last = summary.lastEventAt || (rawEvents.at(-1) ? new Date(rawEvents.at(-1)[0]).toISOString() : null);
+
+      $('generatedAt').textContent = `${text.generated}: ${formatDateTime(reportData?.generatedAt)}`;
+      $('dateRange').textContent = `${text.range}: ${first ? formatDateTime(first) : '--'} - ${last ? formatDateTime(last) : '--'}`;
+      $('eventCount').textContent = `${text.events}: ${formatPlainNumber(summary.eventCount || rawEvents.length)}`;
+    }
+
+    function applyI18n() {
+      const text = i18n[currentLang];
+      document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach((node) => {
+        node.textContent = text[node.dataset.i18n];
+      });
+      updateMeta();
+    }
+
+    function initControls() {
+      const dates = getAvailableDates();
+
+      setOptions($('regionSelect'), Object.entries(REGIONAL_PRICING).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentRegion);
+
+      setOptions($('platformSelect'), Object.entries(PLATFORMS).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentPlatform);
+
+      setOptions($('planSelect'), getPlanOptions(), currentPlan);
+
+      setOptions($('currencySelect'), Object.entries(CURRENCIES).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentCurrency);
+
+      setOptions($('langSelect'), Object.entries(LANGS).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentLang);
+
+      setOptions($('radarDateSelect'), [{ value: 'all', label: i18n[currentLang].allTime }].concat(
+        dates.map((date) => ({ value: date, label: date }))
+      ), currentRadarDate);
+
+      $('regionSelect').addEventListener('change', (event) => {
+        currentRegion = event.target.value;
+        setOptions($('planSelect'), getPlanOptions(), currentPlan);
+        updateDashboard();
+      });
+
+      $('platformSelect').addEventListener('change', (event) => {
+        currentPlatform = event.target.value;
+        updateDashboard();
+      });
+
+      $('planSelect').addEventListener('change', (event) => {
+        currentPlan = event.target.value;
+        updateDashboard();
+      });
+
+      $('currencySelect').addEventListener('change', (event) => {
+        currentCurrency = event.target.value;
+        updateDashboard();
+      });
+
+      $('langSelect').addEventListener('change', (event) => {
+        currentLang = event.target.value;
+        if (currentLang === 'zh') {
+          currentCurrency = 'CNY';
+        } else {
+          currentCurrency = 'USD';
+        }
+        applyI18n();
+        initDynamicOptions();
+        updateDashboard();
+      });
+
+      $('radarDateSelect').addEventListener('change', (event) => {
+        currentRadarDate = event.target.value;
+        updateDashboard();
+      });
+    }
+
+    function initDynamicOptions() {
+      setOptions($('planSelect'), getPlanOptions(), currentPlan);
+      setOptions($('currencySelect'), Object.entries(CURRENCIES).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentCurrency);
+      setOptions($('langSelect'), Object.entries(LANGS).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentLang);
+      setOptions($('radarDateSelect'), [{ value: 'all', label: i18n[currentLang].allTime }].concat(
+        getAvailableDates().map((date) => ({ value: date, label: date }))
+      ), currentRadarDate);
+    }
+
+    function showEmptyState(message) {
+      $('emptyState').hidden = false;
+      $('emptyStateText').textContent = message;
+      document.querySelectorAll('[data-chart]').forEach((node) => {
+        node.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    function calculateDashboardState() {
+      const totals = { input: 0, output: 0, costUsd: 0 };
+      const dailyData = {};
+      const hourlyTokens = new Array(24).fill(0);
+      const primaryWindows = {};
+
+      for (const event of rawEvents) {
+        const [time, inputTokens, outputTokens, costUsd, primaryPercent, primaryReset] = event;
+        totals.input += inputTokens || 0;
+        totals.output += outputTokens || 0;
+        totals.costUsd += costUsd || 0;
+
+        const date = formatDateKey(time);
+        dailyData[date] ||= { input: 0, output: 0, costUsd: 0 };
+        dailyData[date].input += inputTokens || 0;
+        dailyData[date].output += outputTokens || 0;
+        dailyData[date].costUsd += costUsd || 0;
+
+        if (currentRadarDate === 'all' || currentRadarDate === date) {
+          const hour = new Date(time).getHours();
+          hourlyTokens[hour] += (inputTokens || 0) + (outputTokens || 0);
+        }
+
+        if (primaryReset && primaryPercent !== null) {
+          primaryWindows[primaryReset] ||= { costUsd: 0, minPercent: 100, maxPercent: 0 };
+          primaryWindows[primaryReset].costUsd += costUsd || 0;
+          primaryWindows[primaryReset].minPercent = Math.min(primaryWindows[primaryReset].minPercent, primaryPercent || 0);
+          primaryWindows[primaryReset].maxPercent = Math.max(primaryWindows[primaryReset].maxPercent, primaryPercent || 0);
+        }
+      }
+
+      return { totals, dailyData, hourlyTokens, primaryWindows };
+    }
+
+    function getLimitStats(primaryWindows) {
+      const estimates = [];
+      let hits = 0;
+
+      for (const windowData of Object.values(primaryWindows)) {
+        const delta = windowData.maxPercent - windowData.minPercent;
+        if (delta > 0 && windowData.costUsd > 0) {
+          const estimate = windowData.costUsd / (delta / 100);
+          if (estimate > 0 && estimate < 2000) {
+            estimates.push(estimate);
+          }
+        }
+        if (windowData.maxPercent >= 99) {
+          hits += 1;
+        }
+      }
+
+      return {
+        avgLimitUsd: estimates.length
+          ? estimates.reduce((sum, value) => sum + value, 0) / estimates.length
+          : 0,
+        hits
+      };
+    }
+
+    function getSavingsSeries(dates, dailyData, subCostUsd, daysActive) {
+      let runningCost = 0;
+      const dailySubCost = subCostUsd / daysActive;
+
+      return dates.map((date) => {
+        runningCost += dailyData[date].costUsd - dailySubCost;
+        return Math.max(0, runningCost) * CURRENCIES[currentCurrency].rate;
+      });
+    }
+
+    function getScatterSeries() {
+      const buckets = {};
+      const windowMs = 5 * 60 * 1000;
+
+      for (const event of rawEvents) {
+        const [time, , , , primaryPercent] = event;
+        if (primaryPercent === null) continue;
+        const bucketId = Math.floor(time / windowMs);
+        if (!buckets[bucketId] || primaryPercent > buckets[bucketId].percent) {
+          buckets[bucketId] = { time, percent: primaryPercent };
+        }
+      }
+
+      const normal = [];
+      const peak = [];
+      Object.values(buckets)
+        .sort((a, b) => a.time - b.time)
+        .forEach((point) => {
+          if (point.percent > 95) {
+            peak.push([point.time, point.percent]);
+          } else {
+            normal.push([point.time, point.percent]);
+          }
+        });
+
+      return { normal, peak };
+    }
+
+    function commonChartStyle() {
+      return {
+        backgroundColor: 'transparent',
+        textStyle: { fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' },
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.94)',
+          borderColor: 'rgba(148, 163, 184, 0.24)',
+          borderRadius: 8,
+          padding: 12,
+          textStyle: { color: '#f8fafc' }
+        }
+      };
+    }
+
+    function initCharts() {
+      charts.bar = echarts.init($('barChart'));
+      charts.area = echarts.init($('areaChart'));
+      charts.radar = echarts.init($('radarChart'));
+      charts.scatter = echarts.init($('scatterChart'));
+
+      window.addEventListener('resize', () => {
+        Object.values(charts).forEach((chart) => chart.resize());
+      });
+    }
+
+    function updateMetrics(state) {
+      const currency = CURRENCIES[currentCurrency];
+      const summary = reportData?.summary || {};
+      const minTime = rawEvents[0][0];
+      const maxTime = rawEvents[rawEvents.length - 1][0];
+      const daysActive = Math.max(1, (maxTime - minTime) / (1000 * 60 * 60 * 24));
+      const monthsActive = Math.max(1, daysActive / 30);
+      const subCostUsd = getPlanCostUSD(currentPlan) * monthsActive;
+      const savings = Math.max(0, state.totals.costUsd - subCostUsd) * currency.rate;
+      const limitStats = getLimitStats(state.primaryWindows);
+
+      $('currencySymbol').textContent = currency.symbol;
+      $('limitSymbol').textContent = currency.symbol;
+      $('savingsVal').textContent = formatCurrencyValue(savings);
+      $('tokensVal').textContent = formatCompactNumber(summary.totalTokens || state.totals.input + state.totals.output);
+      $('tokenSplit').textContent = `${i18n[currentLang].inputShort} ${formatCompactNumber(summary.inputTokens || state.totals.input)} / ${i18n[currentLang].outputShort} ${formatCompactNumber(summary.outputTokens || state.totals.output)}`;
+      $('limitVal').textContent = formatCurrencyValue(limitStats.avgLimitUsd * currency.rate);
+      $('hitsVal').textContent = formatPlainNumber(limitStats.hits);
+
+      return { daysActive, subCostUsd };
+    }
+
+    function updateCharts(state, finance) {
+      const text = i18n[currentLang];
+      const dates = Object.keys(state.dailyData).sort();
+      const inputSeries = dates.map((date) => state.dailyData[date].input);
+      const outputSeries = dates.map((date) => state.dailyData[date].output);
+      const savingsSeries = getSavingsSeries(dates, state.dailyData, finance.subCostUsd, finance.daysActive);
+      const scatterSeries = getScatterSeries();
+      const currency = CURRENCIES[currentCurrency];
+      const style = commonChartStyle();
+
+      charts.bar.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          valueFormatter: (value) => formatPlainNumber(value)
+        },
+        legend: { data: [text.input, text.output], textStyle: { color: '#94a3b8' }, top: 0, right: 0 },
+        grid: { top: 36, right: 16, bottom: 24, left: 58 },
+        xAxis: { type: 'category', data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => formatCompactNumber(value) }
+        },
+        series: [
+          { name: text.input, type: 'bar', stack: 'tokens', itemStyle: { color: '#818cf8', borderRadius: [0, 0, 4, 4] }, data: inputSeries },
+          { name: text.output, type: 'bar', stack: 'tokens', itemStyle: { color: '#c084fc', borderRadius: [4, 4, 0, 0] }, data: outputSeries }
+        ]
+      });
+
+      charts.area.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          valueFormatter: (value) => `${currency.symbol}${formatCurrencyValue(value)}`
+        },
+        grid: { top: 24, right: 18, bottom: 24, left: 72 },
+        xAxis: { type: 'category', boundaryGap: false, data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => `${currency.symbol}${formatCompactNumber(value)}` }
+        },
+        series: [{
+          name: text.netSavings,
+          type: 'line',
+          smooth: true,
+          symbol: 'none',
+          lineStyle: { width: 3, color: '#34d399' },
+          areaStyle: { color: 'rgba(52, 211, 153, 0.14)' },
+          data: savingsSeries
+        }]
+      });
+
+      charts.radar.setOption({
+        ...style,
+        polar: { radius: ['18%', '82%'] },
+        angleAxis: {
+          type: 'category',
+          data: Array.from({ length: 24 }, (_, index) => currentLang === 'zh' ? `${index}时` : `${index}h`),
+          startAngle: 90,
+          axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.22)' } },
+          axisLabel: { color: '#94a3b8' }
+        },
+        radiusAxis: {
+          max: 'dataMax',
+          axisLine: { show: false },
+          axisLabel: { show: false },
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)' } }
+        },
+        series: {
+          type: 'bar',
+          data: state.hourlyTokens,
+          coordinateSystem: 'polar',
+          itemStyle: { color: '#67e8f9', borderRadius: 4 }
+        }
+      });
+
+      charts.scatter.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          formatter: (params) => {
+            const date = new Date(params.value[0]);
+            return `${formatDateTime(date)}<br>${text.used}: <b>${params.value[1]}%</b>`;
+          }
+        },
+        legend: { data: [text.normal, text.peakLimit], textStyle: { color: '#94a3b8' }, top: 0, right: 0 },
+        grid: { top: 40, right: 50, bottom: 66, left: 60 },
+        dataZoom: [
+          { type: 'inside', xAxisIndex: 0, filterMode: 'filter' },
+          {
+            type: 'slider',
+            xAxisIndex: 0,
+            filterMode: 'filter',
+            height: 20,
+            bottom: 12,
+            left: 74,
+            right: 74,
+            textStyle: { color: '#94a3b8' },
+            fillerColor: 'rgba(103, 232, 249, 0.18)',
+            borderColor: 'rgba(148, 163, 184, 0.18)'
+          }
+        ],
+        xAxis: { type: 'time', splitLine: { show: false }, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          max: 100,
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: '{value}%' }
+        },
+        series: [
+          { name: text.normal, type: 'scatter', symbolSize: 6, itemStyle: { color: '#818cf8', opacity: 0.78 }, data: scatterSeries.normal },
+          { name: text.peakLimit, type: 'effectScatter', symbolSize: 10, itemStyle: { color: '#fb7185' }, rippleEffect: { period: 4, scale: 2.2, brushType: 'stroke' }, data: scatterSeries.peak }
+        ]
+      });
+    }
+
+    function updateDashboard() {
+      if (!rawEvents.length || !window.echarts) return;
+      const state = calculateDashboardState();
+      const finance = updateMetrics(state);
+      updateCharts(state, finance);
+      updateMeta();
+    }
+
+    applyI18n();
+    initControls();
+
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+
+    if (!reportData) {
+      showEmptyState(i18n[currentLang].missingData);
+    } else if (rawEvents.length === 0) {
+      showEmptyState(i18n[currentLang].emptyData);
+    } else if (!window.echarts) {
+      showEmptyState(i18n[currentLang].missingCharts);
+    } else {
+      initCharts();
+      updateDashboard();
+    }
+  </script>
+</body>
+</html>

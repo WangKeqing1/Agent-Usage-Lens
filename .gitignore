@@ -1,0 +1,15 @@
+# Local generated report data; may contain private usage metadata.
+report-data.js
+
+# Dependency directories.
+node_modules/
+
+# Logs and temporary files.
+*.log
+.codex-temp/
+tmp/
+temp/
+
+# OS/editor noise.
+.DS_Store
+Thumbs.db
