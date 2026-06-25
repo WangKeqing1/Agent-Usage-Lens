@@ -47,6 +47,10 @@
       line-height: 1.5;
     }
 
+    body[data-drawer-open="true"] {
+      overflow: hidden;
+    }
+
     button {
       font: inherit;
     }
@@ -110,6 +114,11 @@
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.62);
       white-space: nowrap;
+    }
+
+    .mobile-report-header,
+    .mobile-settings-drawer {
+      display: none;
     }
 
     .controls {
@@ -192,13 +201,16 @@
     }
 
     .bit-select-menu {
-      position: absolute;
-      top: calc(100% + 8px);
-      left: 0;
-      right: 0;
-      z-index: 80;
-      max-height: 288px;
-      overflow: auto;
+      position: fixed;
+      top: var(--bit-select-top, 0);
+      left: var(--bit-select-left, 0);
+      right: auto;
+      z-index: 1000;
+      width: var(--bit-select-width, 220px);
+      max-height: var(--bit-select-max-height, 288px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 6px;
       border: 1px solid rgba(103, 232, 249, 0.28);
       border-radius: 8px;
@@ -209,6 +221,11 @@
       transform: translateY(-6px) scale(0.98);
       transform-origin: top center;
       transition: opacity 160ms ease, transform 180ms ease;
+    }
+
+    .bit-select-host[data-placement="top"] .bit-select-menu {
+      transform: translateY(6px) scale(0.98);
+      transform-origin: bottom center;
     }
 
     .bit-select-host[data-open="true"] .bit-select-menu {
@@ -232,6 +249,13 @@
       cursor: pointer;
       text-align: left;
       transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+
+    .bit-select-option > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .bit-select-option:hover,
@@ -360,6 +384,10 @@
       padding: 18px;
     }
 
+    .activity-panel {
+      container: activity-panel / inline-size;
+    }
+
     .panel-header {
       display: flex;
       align-items: flex-start;
@@ -372,20 +400,57 @@
     .activity-panel-header {
       align-items: flex-start;
       flex-wrap: wrap;
+      margin-bottom: 10px;
+      row-gap: 12px;
+    }
+
+    .activity-panel-header > div:first-child {
+      min-width: 180px;
     }
 
     .activity-tools {
-      display: flex;
-      flex-wrap: wrap;
+      width: min(100%, 420px);
+      margin-left: auto;
+    }
+
+    .activity-select-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;
       gap: 8px;
-      justify-content: flex-end;
+    }
+
+    .activity-chart-shell {
+      position: relative;
+      min-width: 0;
+    }
+
+    .activity-nav-button {
+      position: absolute;
+      top: 50%;
+      z-index: 4;
+      width: 42px;
+      height: 42px;
+      margin-top: 0;
+      background: rgba(13, 17, 25, 0.86);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.26);
+      transform: translateY(-50%);
+    }
+
+    .activity-nav-prev {
+      left: 0;
+    }
+
+    .activity-nav-next {
+      right: 0;
     }
 
     .mini-control {
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 132px;
+      width: 100%;
+      min-width: 0;
     }
 
     .mini-control > span {
@@ -498,9 +563,180 @@
       .meta {
         justify-content: flex-start;
       }
+
+      .activity-panel-header {
+        align-items: stretch;
+      }
+
+      .activity-panel-header > div:first-child {
+        min-width: 0;
+      }
+
+      .activity-tools {
+        width: 100%;
+        margin-left: 0;
+      }
     }
 
     @media (max-width: 620px) {
+      .desktop-topbar,
+      .desktop-controls {
+        display: none;
+      }
+
+      .mobile-report-header {
+        position: sticky;
+        top: 0;
+        z-index: 70;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 12px;
+        align-items: start;
+        margin: -16px -16px 0;
+        padding: 12px 16px 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        background: rgba(9, 11, 16, 0.94);
+        backdrop-filter: blur(16px);
+      }
+
+      .mobile-report-title {
+        min-width: 0;
+      }
+
+      .mobile-report-title strong {
+        display: block;
+        color: var(--text);
+        font-size: 15px;
+        line-height: 1.15;
+      }
+
+      .mobile-report-title .subtitle {
+        margin-top: 2px;
+        font-size: 13px;
+      }
+
+      .mobile-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .mobile-meta .pill {
+        min-height: 26px;
+        padding: 3px 9px;
+        font-size: 11px;
+      }
+
+      .mobile-settings-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-raised);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .mobile-settings-button:focus-visible,
+      .mobile-drawer-close:focus-visible {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+      }
+
+      .mobile-settings-drawer {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: block;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .mobile-settings-drawer[data-open="true"] {
+        visibility: visible;
+        pointer-events: auto;
+      }
+
+      .mobile-drawer-scrim {
+        position: absolute;
+        inset: 0;
+        border: 0;
+        background: rgba(0, 0, 0, 0.58);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 180ms ease;
+      }
+
+      .mobile-settings-drawer[data-open="true"] .mobile-drawer-scrim {
+        opacity: 1;
+      }
+
+      .mobile-drawer-panel {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        max-height: min(82dvh, 620px);
+        overflow: auto;
+        padding: 10px 16px 18px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-bottom: 0;
+        border-radius: 14px 14px 0 0;
+        background: rgba(13, 17, 25, 0.98);
+        box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.55);
+        transform: translateY(100%);
+        transition: transform 220ms ease;
+      }
+
+      .mobile-settings-drawer[data-open="true"] .mobile-drawer-panel {
+        transform: translateY(0);
+      }
+
+      .mobile-drawer-handle {
+        width: 40px;
+        height: 4px;
+        margin: 0 auto 12px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.34);
+      }
+
+      .mobile-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .mobile-drawer-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+      }
+
+      .mobile-drawer-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-raised);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .mobile-controls {
+        display: grid;
+        gap: 12px;
+      }
+
       h1 {
         font-size: 32px;
       }
@@ -514,9 +750,106 @@
         font-size: 30px;
       }
 
+      .panel {
+        padding: 16px;
+      }
+
+      .activity-panel-header {
+        margin-bottom: 4px;
+      }
+
+      .activity-tools {
+        width: 100%;
+        gap: 10px;
+      }
+
+      .icon-button {
+        width: 44px;
+        height: 44px;
+        margin-top: 19px;
+      }
+
+      .activity-nav-button {
+        margin-top: 0;
+      }
+
+      .mini-control .bit-select-trigger {
+        min-height: 44px;
+        font-size: 14px;
+      }
+
       .chart,
       .chart.tall {
         height: 300px;
+      }
+
+      #radarChart.chart.tall {
+        height: clamp(320px, 98vw, 360px);
+      }
+    }
+
+    @media (max-width: 420px) {
+      .page {
+        padding: 10px;
+      }
+
+      .mobile-report-header {
+        margin: -10px -10px 0;
+        padding-right: 10px;
+        padding-left: 10px;
+      }
+
+      .panel {
+        padding: 14px;
+      }
+
+    }
+
+    @container activity-panel (max-width: 520px) {
+      .activity-panel-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 6px;
+      }
+
+      .activity-panel-header > div:first-child {
+        min-width: 0;
+      }
+
+      .activity-tools {
+        width: 100%;
+        margin-left: 0;
+        gap: 10px;
+      }
+
+      .activity-select-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .icon-button {
+        width: 44px;
+        height: 44px;
+        margin-top: 19px;
+      }
+
+      .activity-nav-button {
+        margin-top: 0;
+      }
+
+      .mini-control .bit-select-trigger {
+        min-height: 44px;
+        font-size: 14px;
+      }
+
+      #radarChart.chart.tall {
+        height: 350px;
+      }
+    }
+
+    @container activity-panel (max-width: 360px) {
+      #radarChart.chart.tall {
+        height: 330px;
       }
     }
   </style>
@@ -524,7 +857,23 @@
 <body>
   <main class="page">
     <div class="shell">
-      <header class="topbar">
+      <header class="mobile-report-header" aria-label="Mobile report header">
+        <div class="mobile-report-title">
+          <div class="eyebrow" data-i18n="eyebrow">Local Codex Usage</div>
+          <strong data-i18n="title">Codex Pro Analytics</strong>
+          <p class="subtitle" data-i18n="subtitle">动态计费、Token 消耗与 Primary 限额观察面板</p>
+          <div class="mobile-meta" aria-label="Report metadata">
+            <span class="pill" id="mobileGeneratedAt">生成: --</span>
+            <span class="pill" id="mobileDateRange">范围: --</span>
+            <span class="pill" id="mobileEventCount">事件: --</span>
+          </div>
+        </div>
+        <button class="mobile-settings-button" id="mobileSettingsButton" type="button" aria-controls="mobileSettingsDrawer" aria-expanded="false" aria-label="设置">
+          <i data-lucide="settings" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <header class="topbar desktop-topbar">
         <div>
           <div class="eyebrow" data-i18n="eyebrow">Local Codex Usage</div>
           <h1 data-i18n="title">Codex Pro Analytics</h1>
@@ -537,7 +886,7 @@
         </div>
       </header>
 
-      <section class="controls" aria-label="Dashboard controls">
+      <section class="controls desktop-controls" aria-label="Dashboard controls">
         <div class="control bit-select-host" id="regionSelect">
           <span data-i18n="regionLabel">区域价格</span>
         </div>
@@ -554,6 +903,36 @@
           <span data-i18n="langLabel">语言</span>
         </div>
       </section>
+
+      <div class="mobile-settings-drawer" id="mobileSettingsDrawer" data-open="false" aria-hidden="true">
+        <button class="mobile-drawer-scrim" type="button" id="mobileDrawerScrim" aria-label="关闭"></button>
+        <section class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="mobileDrawerTitle">
+          <div class="mobile-drawer-handle" aria-hidden="true"></div>
+          <div class="mobile-drawer-header">
+            <h2 class="mobile-drawer-title" id="mobileDrawerTitle" data-i18n="filtersTitle">筛选设置</h2>
+            <button class="mobile-drawer-close" id="mobileDrawerClose" type="button" aria-label="关闭">
+              <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="mobile-controls" id="mobileControls" aria-label="Mobile dashboard controls">
+            <div class="control bit-select-host" id="mobileRegionSelect">
+              <span data-i18n="regionLabel">区域价格</span>
+            </div>
+            <div class="control bit-select-host" id="mobilePlatformSelect">
+              <span data-i18n="platformLabel">平台</span>
+            </div>
+            <div class="control bit-select-host" id="mobilePlanSelect">
+              <span data-i18n="planLabel">订阅方案</span>
+            </div>
+            <div class="control bit-select-host" id="mobileCurrencySelect">
+              <span data-i18n="currencyLabel">显示货币</span>
+            </div>
+            <div class="control bit-select-host" id="mobileLangSelect">
+              <span data-i18n="langLabel">语言</span>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <section class="empty-state" id="emptyState" role="status" hidden>
         <strong data-i18n="emptyTitle">等待报告数据</strong>
@@ -632,28 +1011,32 @@
       </section>
 
       <section class="grid-3">
-        <article class="panel">
+        <article class="panel activity-panel">
           <div class="panel-header activity-panel-header">
             <div>
               <h2 class="panel-title" data-i18n="radarTitle">24 小时编码作息</h2>
               <p class="panel-caption" data-i18n="radarCaption">Hourly token distribution</p>
             </div>
             <div class="activity-tools" aria-label="Activity day controls">
-              <button class="icon-button" id="prevActivityDay" type="button" aria-label="Previous activity day" title="Previous activity day">
-                <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
-              </button>
-              <div class="mini-control bit-select-host" id="radarDateSelect">
-                <span data-i18n="activityDateLabel">主日期</span>
-              </div>
-              <button class="icon-button" id="nextActivityDay" type="button" aria-label="Next activity day" title="Next activity day">
-                <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
-              </button>
-              <div class="mini-control bit-select-host" id="compareDateSelect">
-                <span data-i18n="compareDateLabel">对比日期</span>
+              <div class="activity-select-grid">
+                <div class="mini-control bit-select-host" id="radarDateSelect">
+                  <span data-i18n="activityDateLabel">主日期</span>
+                </div>
+                <div class="mini-control bit-select-host" id="compareDateSelect">
+                  <span data-i18n="compareDateLabel">对比日期</span>
+                </div>
               </div>
             </div>
           </div>
-          <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
+          <div class="activity-chart-shell">
+            <button class="icon-button activity-nav-button activity-nav-prev" id="prevActivityDay" type="button" aria-label="Previous activity day" title="Previous activity day">
+              <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+            <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
+            <button class="icon-button activity-nav-button activity-nav-next" id="nextActivityDay" type="button" aria-label="Next activity day" title="Next activity day">
+              <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
         </article>
 
         <article class="panel">
@@ -687,6 +1070,9 @@
         planLabel: '订阅方案',
         currencyLabel: '显示货币',
         langLabel: '语言',
+        filtersTitle: '筛选设置',
+        settings: '设置',
+        close: '关闭',
         activityDateLabel: '主日期',
         compareDateLabel: '对比日期',
         emptyTitle: '等待报告数据',
@@ -736,6 +1122,9 @@
         planLabel: 'Subscription',
         currencyLabel: 'Currency',
         langLabel: 'Language',
+        filtersTitle: 'Settings',
+        settings: 'Settings',
+        close: 'Close',
         activityDateLabel: 'Main date',
         compareDateLabel: 'Compare date',
         emptyTitle: 'Waiting for report data',
@@ -825,6 +1214,14 @@
     let currentCompareDate = 'none';
 
     const charts = {};
+    let chartResizeTimer = null;
+    const globalControlGroups = {
+      region: ['regionSelect', 'mobileRegionSelect'],
+      platform: ['platformSelect', 'mobilePlatformSelect'],
+      plan: ['planSelect', 'mobilePlanSelect'],
+      currency: ['currencySelect', 'mobileCurrencySelect'],
+      lang: ['langSelect', 'mobileLangSelect']
+    };
 
     function $(id) {
       return document.getElementById(id);
@@ -865,6 +1262,45 @@
           api.close();
         }
       });
+    }
+
+    function clampNumber(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function positionBitSelectMenu(host, menu) {
+      const trigger = host.querySelector('.bit-select-trigger');
+      if (!trigger || host.dataset.open !== 'true') return;
+
+      const gutter = 12;
+      const triggerRect = trigger.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const minWidth = host.classList.contains('mini-control') ? 168 : triggerRect.width;
+      const width = Math.min(Math.max(triggerRect.width, minWidth), viewportWidth - gutter * 2);
+      const left = clampNumber(triggerRect.left, gutter, Math.max(gutter, viewportWidth - width - gutter));
+      const spaceBelow = viewportHeight - triggerRect.bottom - gutter;
+      const spaceAbove = triggerRect.top - gutter;
+      const opensUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const availableSpace = opensUp ? spaceAbove - 8 : spaceBelow - 8;
+      const maxHeight = clampNumber(availableSpace, 128, 288);
+
+      menu.style.setProperty('--bit-select-width', `${Math.round(width)}px`);
+      menu.style.setProperty('--bit-select-max-height', `${Math.round(maxHeight)}px`);
+
+      const menuHeight = Math.min(menu.scrollHeight || maxHeight, maxHeight);
+      const preferredTop = opensUp
+        ? triggerRect.top - menuHeight - 8
+        : triggerRect.bottom + 8;
+      const top = clampNumber(preferredTop, gutter, Math.max(gutter, viewportHeight - menuHeight - gutter));
+
+      menu.style.setProperty('--bit-select-left', `${Math.round(left)}px`);
+      menu.style.setProperty('--bit-select-top', `${Math.round(top)}px`);
+      host.dataset.placement = opensUp ? 'top' : 'bottom';
+    }
+
+    function repositionOpenBitSelects() {
+      bitSelectRegistry.forEach((api) => api.reposition?.());
     }
 
     function createBitSelect(host) {
@@ -966,6 +1402,9 @@
         if (window.lucide) {
           window.lucide.createIcons({ root: host });
         }
+        if (state.open) {
+          positionBitSelectMenu(host, menu);
+        }
       }
 
       function open() {
@@ -973,6 +1412,7 @@
         closeBitSelects(host);
         state.open = true;
         render();
+        positionBitSelectMenu(host, menu);
         const selected = menu.querySelector('[aria-selected="true"]');
         selected?.focus();
       }
@@ -1016,13 +1456,20 @@
         },
         set(value) {
           state.disabled = Boolean(value);
-          if (state.disabled) state.open = false;
+          if (state.disabled) {
+            state.open = false;
+          }
           render();
         }
       });
 
       const api = {
         close,
+        reposition() {
+          if (state.open) {
+            positionBitSelectMenu(host, menu);
+          }
+        },
         setOptions(options, selectedValue) {
           state.options = options;
           state.value = options.some((option) => option.value === selectedValue)
@@ -1038,9 +1485,46 @@
     }
 
     document.addEventListener('click', () => closeBitSelects());
+    window.addEventListener('resize', repositionOpenBitSelects);
+    window.addEventListener('scroll', repositionOpenBitSelects, true);
 
     function setOptions(host, options, selectedValue) {
+      if (!host) return;
       createBitSelect(host).setOptions(options, selectedValue);
+    }
+
+    function setMirroredOptions(ids, options, selectedValue) {
+      ids.forEach((id) => setOptions($(id), options, selectedValue));
+    }
+
+    function bindMirroredSelects(ids, handler) {
+      ids.forEach((id) => {
+        const host = $(id);
+        if (host) {
+          host.addEventListener('change', handler);
+        }
+      });
+    }
+
+    function setNodeText(id, value) {
+      const node = $(id);
+      if (node) {
+        node.textContent = value;
+      }
+    }
+
+    function setGlobalControlOptions() {
+      setMirroredOptions(globalControlGroups.region, Object.entries(REGIONAL_PRICING).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentRegion);
+
+      setMirroredOptions(globalControlGroups.platform, Object.entries(PLATFORMS).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentPlatform);
+
+      initDynamicOptions();
     }
 
     function formatDateKey(time) {
@@ -1112,9 +1596,22 @@
       const first = summary.firstEventAt || (rawEvents[0] ? new Date(rawEvents[0][0]).toISOString() : null);
       const last = summary.lastEventAt || (rawEvents.at(-1) ? new Date(rawEvents.at(-1)[0]).toISOString() : null);
 
-      $('generatedAt').textContent = `${text.generated}: ${formatDateTime(reportData?.generatedAt)}`;
-      $('dateRange').textContent = `${text.range}: ${first ? formatDateTime(first) : '--'} - ${last ? formatDateTime(last) : '--'}`;
-      $('eventCount').textContent = `${text.events}: ${formatPlainNumber(summary.eventCount || rawEvents.length)}`;
+      const generatedText = `${text.generated}: ${formatDateTime(reportData?.generatedAt)}`;
+      const rangeText = `${text.range}: ${first ? formatDateTime(first) : '--'} - ${last ? formatDateTime(last) : '--'}`;
+      const eventText = `${text.events}: ${formatPlainNumber(summary.eventCount || rawEvents.length)}`;
+      setNodeText('generatedAt', generatedText);
+      setNodeText('dateRange', rangeText);
+      setNodeText('eventCount', eventText);
+      setNodeText('mobileGeneratedAt', generatedText);
+      setNodeText('mobileDateRange', rangeText);
+      setNodeText('mobileEventCount', eventText);
+    }
+
+    function updateMobileChromeLabels() {
+      const text = i18n[currentLang];
+      $('mobileSettingsButton')?.setAttribute('aria-label', text.settings);
+      $('mobileDrawerClose')?.setAttribute('aria-label', text.close);
+      $('mobileDrawerScrim')?.setAttribute('aria-label', text.close);
     }
 
     function applyI18n() {
@@ -1123,58 +1620,72 @@
       document.querySelectorAll('[data-i18n]').forEach((node) => {
         node.textContent = text[node.dataset.i18n];
       });
+      updateMobileChromeLabels();
       updateMeta();
+    }
+
+    function openMobileSettings() {
+      const drawer = $('mobileSettingsDrawer');
+      if (!drawer) return;
+      closeBitSelects();
+      drawer.dataset.open = 'true';
+      drawer.setAttribute('aria-hidden', 'false');
+      document.body.dataset.drawerOpen = 'true';
+      $('mobileSettingsButton')?.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeMobileSettings() {
+      const drawer = $('mobileSettingsDrawer');
+      if (!drawer) return;
+      closeBitSelects();
+      drawer.dataset.open = 'false';
+      drawer.setAttribute('aria-hidden', 'true');
+      delete document.body.dataset.drawerOpen;
+      $('mobileSettingsButton')?.setAttribute('aria-expanded', 'false');
+    }
+
+    function initMobileSettings() {
+      $('mobileSettingsButton')?.addEventListener('click', openMobileSettings);
+      $('mobileDrawerClose')?.addEventListener('click', closeMobileSettings);
+      $('mobileDrawerScrim')?.addEventListener('click', closeMobileSettings);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeMobileSettings();
+        }
+      });
     }
 
     function initControls() {
       const dates = getAvailableDates();
 
-      setOptions($('regionSelect'), Object.entries(REGIONAL_PRICING).map(([value, data]) => ({
-        value,
-        label: data.label
-      })), currentRegion);
-
-      setOptions($('platformSelect'), Object.entries(PLATFORMS).map(([value, data]) => ({
-        value,
-        label: data.label
-      })), currentPlatform);
-
-      setOptions($('planSelect'), getPlanOptions(), currentPlan);
-
-      setOptions($('currencySelect'), Object.entries(CURRENCIES).map(([value, data]) => ({
-        value,
-        label: data.label[currentLang]
-      })), currentCurrency);
-
-      setOptions($('langSelect'), Object.entries(LANGS).map(([value, data]) => ({
-        value,
-        label: data.label[currentLang]
-      })), currentLang);
-
+      setGlobalControlOptions();
       setActivityDateOptions();
 
-      $('regionSelect').addEventListener('change', (event) => {
+      bindMirroredSelects(globalControlGroups.region, (event) => {
         currentRegion = event.target.value;
-        setOptions($('planSelect'), getPlanOptions(), currentPlan);
+        setGlobalControlOptions();
         updateDashboard();
       });
 
-      $('platformSelect').addEventListener('change', (event) => {
+      bindMirroredSelects(globalControlGroups.platform, (event) => {
         currentPlatform = event.target.value;
+        setGlobalControlOptions();
         updateDashboard();
       });
 
-      $('planSelect').addEventListener('change', (event) => {
+      bindMirroredSelects(globalControlGroups.plan, (event) => {
         currentPlan = event.target.value;
+        setGlobalControlOptions();
         updateDashboard();
       });
 
-      $('currencySelect').addEventListener('change', (event) => {
+      bindMirroredSelects(globalControlGroups.currency, (event) => {
         currentCurrency = event.target.value;
+        setGlobalControlOptions();
         updateDashboard();
       });
 
-      $('langSelect').addEventListener('change', (event) => {
+      bindMirroredSelects(globalControlGroups.lang, (event) => {
         currentLang = event.target.value;
         if (currentLang === 'zh') {
           currentCurrency = 'CNY';
@@ -1182,7 +1693,7 @@
           currentCurrency = 'USD';
         }
         applyI18n();
-        initDynamicOptions();
+        setGlobalControlOptions();
         updateDashboard();
       });
 
@@ -1212,15 +1723,17 @@
         setActivityDateOptions();
         updateDashboard();
       });
+
+      initMobileSettings();
     }
 
     function initDynamicOptions() {
-      setOptions($('planSelect'), getPlanOptions(), currentPlan);
-      setOptions($('currencySelect'), Object.entries(CURRENCIES).map(([value, data]) => ({
+      setMirroredOptions(globalControlGroups.plan, getPlanOptions(), currentPlan);
+      setMirroredOptions(globalControlGroups.currency, Object.entries(CURRENCIES).map(([value, data]) => ({
         value,
         label: data.label[currentLang]
       })), currentCurrency);
-      setOptions($('langSelect'), Object.entries(LANGS).map(([value, data]) => ({
+      setMirroredOptions(globalControlGroups.lang, Object.entries(LANGS).map(([value, data]) => ({
         value,
         label: data.label[currentLang]
       })), currentLang);
@@ -1368,6 +1881,45 @@
       };
     }
 
+    function getRadarLayout() {
+      const chartWidth = $('radarChart')?.clientWidth || window.innerWidth;
+      const compact = chartWidth < 430 || window.innerWidth < 560;
+
+      if (compact) {
+        return {
+          legend: {
+            bottom: 0,
+            left: 'center',
+            itemWidth: 14,
+            itemHeight: 8,
+            itemGap: 10
+          },
+          polar: {
+            center: ['50%', '47%'],
+            radius: ['16%', '64%']
+          },
+          angleAxisLabel: {
+            color: '#94a3b8',
+            fontSize: 11,
+            margin: 5
+          }
+        };
+      }
+
+      return {
+        legend: {
+          top: 0,
+          right: 0
+        },
+        polar: {
+          radius: ['18%', '82%']
+        },
+        angleAxisLabel: {
+          color: '#94a3b8'
+        }
+      };
+    }
+
     function initCharts() {
       charts.bar = echarts.init($('barChart'));
       charts.area = echarts.init($('areaChart'));
@@ -1376,6 +1928,11 @@
 
       window.addEventListener('resize', () => {
         Object.values(charts).forEach((chart) => chart.resize());
+        window.clearTimeout(chartResizeTimer);
+        chartResizeTimer = window.setTimeout(() => {
+          Object.values(charts).forEach((chart) => chart.resize());
+          updateDashboard();
+        }, 120);
       });
     }
 
@@ -1460,6 +2017,7 @@
 
       const primaryActivityName = currentRadarDate === 'all' ? text.allTime : currentRadarDate;
       const compareActivityName = currentCompareDate === 'none' ? null : currentCompareDate;
+      const radarLayout = getRadarLayout();
       const radarSeries = [];
       if (state.compareHourlyTokens) {
         radarSeries.push({
@@ -1498,16 +2056,15 @@
         legend: {
           data: radarSeries.map((series) => series.name),
           textStyle: { color: '#94a3b8' },
-          top: 0,
-          right: 0
+          ...radarLayout.legend
         },
-        polar: { radius: ['18%', '82%'] },
+        polar: radarLayout.polar,
         angleAxis: {
           type: 'category',
           data: Array.from({ length: 24 }, (_, index) => currentLang === 'zh' ? `${index}时` : `${index}h`),
           startAngle: 90,
           axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.22)' } },
-          axisLabel: { color: '#94a3b8' }
+          axisLabel: radarLayout.angleAxisLabel
         },
         radiusAxis: {
           max: 'dataMax',

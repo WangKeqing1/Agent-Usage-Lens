@@ -10,3 +10,39 @@ test('report uses custom bit select controls instead of native selects', () => {
   assert.match(html, /function createBitSelect/);
   assert.match(html, /\.bit-select-menu/);
 });
+
+test('activity comparison controls adapt on narrow screens', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.equal(html.includes('class="activity-date-row"'), false);
+  assert.match(html, /class="activity-select-grid"/);
+  assert.match(html, /class="activity-chart-shell"/);
+  assert.match(html, /class="icon-button activity-nav-button [^"]+"/);
+  assert.match(html, /class="panel activity-panel"/);
+  assert.match(html, /container:\s*activity-panel \/ inline-size/);
+  assert.match(html, /@container activity-panel \(max-width: 520px\)/);
+  assert.match(html, /\.activity-select-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(html, /\.bit-select-menu\s*\{[\s\S]*?position:\s*fixed/);
+  assert.match(html, /function positionBitSelectMenu/);
+  assert.equal(html.includes('--activity-menu-gap'), false);
+  assert.match(html, /function getRadarLayout/);
+});
+
+test('mobile global filters live in a fixed settings drawer', () => {
+  const html = fs.readFileSync('report.html', 'utf8');
+
+  assert.match(html, /class="mobile-report-header"/);
+  assert.match(html, /id="mobileSettingsButton"/);
+  assert.match(html, /id="mobileSettingsDrawer"/);
+  assert.match(html, /class="mobile-drawer-panel"/);
+  assert.match(html, /class="controls desktop-controls"/);
+  assert.match(html, /id="mobileRegionSelect"/);
+  assert.match(html, /id="mobilePlatformSelect"/);
+  assert.match(html, /id="mobilePlanSelect"/);
+  assert.match(html, /id="mobileCurrencySelect"/);
+  assert.match(html, /id="mobileLangSelect"/);
+  assert.match(html, /function openMobileSettings/);
+  assert.match(html, /function closeMobileSettings/);
+  assert.match(html, /function setMirroredOptions/);
+  assert.match(html, /@media \(max-width: 620px\)[\s\S]*?\.desktop-controls\s*\{[\s\S]*?display:\s*none/);
+});
