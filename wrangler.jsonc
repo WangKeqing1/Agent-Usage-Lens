@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "agent-usage-lens",
+  "pages_build_output_dir": "dist-deploy",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "spring-lake-6e62-db",
+      "database_id": "a272fc9f-6f03-4c9b-a96f-538198063a9a"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "REPORTS_BUCKET",
+      "bucket_name": "agent-playground"
+    }
+  ]
+}

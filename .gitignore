@@ -14,3 +14,9 @@ temp/
 # OS/editor noise.
 .DS_Store
 Thumbs.db
+
+# Build artifacts and local state
+.wrangler/
+.codegraph/
+dist/
+dist-deploy/

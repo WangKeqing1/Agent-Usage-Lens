@@ -1,0 +1,3961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Usage Lens</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090b10;
+      --bg-raised: #0d1119;
+      --surface: rgba(18, 24, 34, 0.92);
+      --surface-soft: rgba(26, 34, 48, 0.78);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --quiet: #64748b;
+      --accent: #67e8f9;
+      --primary: #818cf8;
+      --secondary: #c084fc;
+      --good: #34d399;
+      --warn: #fb7185;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.92), var(--bg) 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.5;
+    }
+
+    body[data-drawer-open="true"] {
+      overflow: hidden;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .page {
+      width: min(100%, 1440px);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 20px;
+      align-items: end;
+      padding: 18px 0 6px;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 4px 0;
+      font-size: clamp(30px, 4vw, 46px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.62);
+      white-space: nowrap;
+    }
+
+    .mobile-report-header,
+    .mobile-settings-drawer {
+      display: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(140px, 1fr));
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .control {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .control > span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bit-select-host {
+      position: relative;
+      min-width: 0;
+    }
+
+    .bit-select-trigger {
+      width: 100%;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background:
+        linear-gradient(var(--bg-raised), var(--bg-raised)) padding-box,
+        linear-gradient(135deg, rgba(103, 232, 249, 0.58), rgba(129, 140, 248, 0.18), rgba(192, 132, 252, 0.38)) border-box;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+      text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease;
+    }
+
+    .bit-select-trigger:hover:not(:disabled),
+    .bit-select-host[data-open="true"] .bit-select-trigger {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .bit-select-trigger:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .bit-select-value {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bit-select-chevron {
+      flex: 0 0 auto;
+      color: var(--muted);
+      transition: transform 180ms ease, color 180ms ease;
+    }
+
+    .bit-select-host[data-open="true"] .bit-select-chevron {
+      color: var(--accent);
+      transform: rotate(180deg);
+    }
+
+    .bit-select-menu {
+      position: fixed;
+      top: var(--bit-select-top, 0);
+      left: var(--bit-select-left, 0);
+      right: auto;
+      z-index: 1000;
+      width: var(--bit-select-width, 220px);
+      max-height: var(--bit-select-max-height, 288px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 6px;
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      border-radius: 8px;
+      background: rgba(9, 13, 20, 0.98);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top center;
+      transition: opacity 160ms ease, transform 180ms ease;
+    }
+
+    .bit-select-host[data-placement="top"] .bit-select-menu {
+      transform: translateY(6px) scale(0.98);
+      transform-origin: bottom center;
+    }
+
+    .bit-select-host[data-open="true"] .bit-select-menu {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .bit-select-option {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+
+    .bit-select-option > span:first-child {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bit-select-option:hover,
+    .bit-select-option:focus-visible {
+      background: rgba(103, 232, 249, 0.12);
+      color: #f8fafc;
+      outline: none;
+    }
+
+    .bit-select-option[aria-selected="true"] {
+      background: linear-gradient(90deg, rgba(103, 232, 249, 0.22), rgba(129, 140, 248, 0.12));
+      color: var(--accent);
+    }
+
+    .bit-select-check {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .bit-select-option[aria-selected="true"] .bit-select-check {
+      background: var(--accent);
+      box-shadow: 0 0 14px rgba(103, 232, 249, 0.8);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card,
+    .panel,
+    .empty-state {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .source-overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+      gap: 14px;
+    }
+
+    .source-summary-panel,
+    .usage-hint-panel,
+    .source-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .source-summary-panel,
+    .usage-hint-panel {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      min-width: 0;
+      padding: 16px;
+    }
+
+    .browser-import-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: start;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .browser-import-copy {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .browser-import-copy h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .browser-import-copy p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .path-hints {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .path-hint {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+      background: rgba(13, 17, 25, 0.62);
+    }
+
+    .path-hint strong {
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .path-hint code {
+      display: block;
+      overflow-wrap: anywhere;
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .path-hint span,
+    #browserImportStatus {
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    #browserImportStatus[data-state="success"] {
+      color: var(--good);
+    }
+
+    #browserImportStatus[data-state="error"],
+    #browserImportStatus[data-state="warning"] {
+      color: var(--warn);
+    }
+
+    .browser-import-actions {
+      display: grid;
+      gap: 8px;
+      width: min(260px, 100%);
+    }
+
+    .import-button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 12px;
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .import-button:hover:not(:disabled),
+    .import-button:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      outline: none;
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .import-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .panel-kicker {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .source-summary-panel h2,
+    .usage-hint-panel h2 {
+      margin: 4px 0;
+      font-size: 20px;
+    }
+
+    #sourcePath,
+    #primaryReset,
+    .privacy-notice,
+    .usage-hint-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    #sourcePath {
+      overflow-wrap: anywhere;
+    }
+
+    .privacy-notice,
+    .usage-hint-note {
+      max-width: 360px;
+    }
+
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .source-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 58px;
+      padding: 12px;
+      color: var(--muted);
+      text-align: left;
+      cursor: pointer;
+      appearance: none;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .source-card:hover:not(:disabled),
+    .source-card:focus-visible {
+      border-color: rgba(103, 232, 249, 0.36);
+      color: var(--text);
+      outline: none;
+    }
+
+    .source-card-active {
+      border-color: rgba(103, 232, 249, 0.48);
+      color: var(--text);
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.12), rgba(129, 140, 248, 0.08)), var(--surface);
+    }
+
+    .source-card strong {
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .source-card[aria-disabled="true"],
+    .source-card:disabled {
+      cursor: not-allowed;
+    }
+
+    .source-card[aria-disabled="true"] strong,
+    .source-card:disabled strong {
+      color: var(--quiet);
+    }
+
+    .card {
+      min-height: 136px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .card-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .card-heading i {
+      flex: 0 0 auto;
+      color: var(--quiet);
+    }
+
+    .metric {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-main {
+      overflow-wrap: anywhere;
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .metric-unit {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .metric-note {
+      min-height: 20px;
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    .good {
+      color: var(--good);
+    }
+
+    .primary {
+      color: var(--primary);
+    }
+
+    .secondary {
+      color: var(--secondary);
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr);
+      gap: 14px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .activity-panel {
+      container: activity-panel / inline-size;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 44px;
+      margin-bottom: 10px;
+    }
+
+    .activity-panel-header {
+      align-items: flex-start;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      row-gap: 12px;
+    }
+
+    .activity-panel-header > div:first-child {
+      min-width: 180px;
+    }
+
+    .activity-tools {
+      width: min(100%, 420px);
+      margin-left: auto;
+    }
+
+    .activity-select-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;
+      gap: 8px;
+    }
+
+    .activity-chart-shell {
+      position: relative;
+      min-width: 0;
+    }
+
+    .activity-nav-button {
+      position: absolute;
+      top: 50%;
+      z-index: 4;
+      width: 42px;
+      height: 42px;
+      margin-top: 0;
+      background: rgba(13, 17, 25, 0.86);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.26);
+      transform: translateY(-50%);
+    }
+
+    .activity-nav-prev {
+      left: 0;
+    }
+
+    .activity-nav-next {
+      right: 0;
+    }
+
+    .mini-control {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .mini-control > span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .mini-control .bit-select-trigger {
+      min-height: 38px;
+      font-size: 13px;
+    }
+
+    .icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-raised);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+    }
+
+    .icon-button:hover:not(:disabled) {
+      border-color: rgba(103, 232, 249, 0.55);
+      color: var(--accent);
+      background: rgba(15, 23, 42, 0.92);
+    }
+
+    .icon-button:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+    }
+
+    .icon-button:disabled,
+    .bit-select-trigger:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .panel-caption {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 340px;
+    }
+
+    .chart.tall {
+      height: 390px;
+    }
+
+    .empty-state {
+      padding: 28px;
+      color: var(--muted);
+    }
+
+    .empty-state strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 18px;
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .footnote {
+      color: var(--quiet);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1180px) {
+      .controls {
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 860px) {
+      .page {
+        padding: 16px;
+      }
+
+      .topbar,
+      .browser-import-panel,
+      .path-hints,
+      .source-overview,
+      .source-grid,
+      .grid-2,
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .source-summary-panel,
+      .usage-hint-panel {
+        flex-direction: column;
+      }
+
+      .meta {
+        justify-content: flex-start;
+      }
+
+      .activity-panel-header {
+        align-items: stretch;
+      }
+
+      .activity-panel-header > div:first-child {
+        min-width: 0;
+      }
+
+      .activity-tools {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .desktop-topbar,
+      .desktop-controls {
+        display: none;
+      }
+
+      .mobile-report-header {
+        position: sticky;
+        top: 0;
+        z-index: 70;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 12px;
+        align-items: start;
+        margin: -16px -16px 0;
+        padding: 12px 16px 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        background: rgba(9, 11, 16, 0.94);
+        backdrop-filter: blur(16px);
+      }
+
+      .mobile-report-title {
+        min-width: 0;
+      }
+
+      .mobile-report-title strong {
+        display: block;
+        color: var(--text);
+        font-size: 15px;
+        line-height: 1.15;
+      }
+
+      .mobile-report-title .subtitle {
+        margin-top: 2px;
+        font-size: 13px;
+      }
+
+      .mobile-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .mobile-meta .pill {
+        min-height: 26px;
+        padding: 3px 9px;
+        font-size: 11px;
+      }
+
+      .mobile-settings-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-raised);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .mobile-settings-button:focus-visible,
+      .mobile-drawer-close:focus-visible {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(103, 232, 249, 0.18);
+      }
+
+      .mobile-settings-drawer {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: block;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .mobile-settings-drawer[data-open="true"] {
+        visibility: visible;
+        pointer-events: auto;
+      }
+
+      .mobile-drawer-scrim {
+        position: absolute;
+        inset: 0;
+        border: 0;
+        background: rgba(0, 0, 0, 0.58);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 180ms ease;
+      }
+
+      .mobile-settings-drawer[data-open="true"] .mobile-drawer-scrim {
+        opacity: 1;
+      }
+
+      .mobile-drawer-panel {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        max-height: min(82dvh, 620px);
+        overflow: auto;
+        padding: 10px 16px 18px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-bottom: 0;
+        border-radius: 14px 14px 0 0;
+        background: rgba(13, 17, 25, 0.98);
+        box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.55);
+        transform: translateY(100%);
+        transition: transform 220ms ease;
+      }
+
+      .mobile-settings-drawer[data-open="true"] .mobile-drawer-panel {
+        transform: translateY(0);
+      }
+
+      .mobile-drawer-handle {
+        width: 40px;
+        height: 4px;
+        margin: 0 auto 12px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.34);
+      }
+
+      .mobile-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .mobile-drawer-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+      }
+
+      .mobile-drawer-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-raised);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .mobile-controls {
+        display: grid;
+        gap: 12px;
+      }
+
+      h1 {
+        font-size: 32px;
+      }
+
+      .controls,
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .metric-main {
+        font-size: 30px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+
+      .activity-panel-header {
+        margin-bottom: 4px;
+      }
+
+      .activity-tools {
+        width: 100%;
+        gap: 10px;
+      }
+
+      .icon-button {
+        width: 44px;
+        height: 44px;
+        margin-top: 19px;
+      }
+
+      .activity-nav-button {
+        margin-top: 0;
+      }
+
+      .mini-control .bit-select-trigger {
+        min-height: 44px;
+        font-size: 14px;
+      }
+
+      .chart,
+      .chart.tall {
+        height: 300px;
+      }
+
+      #radarChart.chart.tall {
+        height: clamp(320px, 98vw, 360px);
+      }
+    }
+
+    @media (max-width: 420px) {
+      .page {
+        padding: 10px;
+      }
+
+      .mobile-report-header {
+        margin: -10px -10px 0;
+        padding-right: 10px;
+        padding-left: 10px;
+      }
+
+      .panel {
+        padding: 14px;
+      }
+
+    }
+
+    @container activity-panel (max-width: 520px) {
+      .activity-panel-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 6px;
+      }
+
+      .activity-panel-header > div:first-child {
+        min-width: 0;
+      }
+
+      .activity-tools {
+        width: 100%;
+        margin-left: 0;
+        gap: 10px;
+      }
+
+      .activity-select-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .icon-button {
+        width: 44px;
+        height: 44px;
+        margin-top: 19px;
+      }
+
+      .activity-nav-button {
+        margin-top: 0;
+      }
+
+      .mini-control .bit-select-trigger {
+        min-height: 44px;
+        font-size: 14px;
+      }
+
+      #radarChart.chart.tall {
+        height: 350px;
+      }
+    }
+
+    @container activity-panel (max-width: 360px) {
+      #radarChart.chart.tall {
+        height: 330px;
+      }
+    }
+  </style>
+  <script>
+(function initActivityUtils(root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.CodexActivity = factory();
+  }
+}(typeof globalThis !== 'undefined' ? globalThis : window, function buildActivityUtils() {
+  function formatDateKey(time) {
+    const date = new Date(time);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function getAvailableDates(events) {
+    return Array.from(new Set(events.map((event) => formatDateKey(event[0])))).sort();
+  }
+
+  function buildHourlyTokens(events, dateKey) {
+    const hourlyTokens = new Array(24).fill(0);
+
+    for (const event of events) {
+      const [time, inputTokens, outputTokens] = event;
+      if (dateKey !== 'all' && formatDateKey(time) !== dateKey) {
+        continue;
+      }
+
+      const hour = new Date(time).getHours();
+      hourlyTokens[hour] += (inputTokens || 0) + (outputTokens || 0);
+    }
+
+    return hourlyTokens;
+  }
+
+  function getAdjacentDate(dates, currentDate, direction) {
+    if (currentDate === 'all' || dates.length === 0) {
+      return currentDate;
+    }
+
+    const currentIndex = dates.indexOf(currentDate);
+    if (currentIndex === -1) {
+      return dates[0];
+    }
+
+    const nextIndex = Math.max(0, Math.min(dates.length - 1, currentIndex + direction));
+    return dates[nextIndex];
+  }
+
+  function normalizeCompareDate(mainDate, compareDate) {
+    if (!compareDate || compareDate === 'none' || mainDate === 'all' || mainDate === compareDate) {
+      return 'none';
+    }
+    return compareDate;
+  }
+
+  return {
+    buildHourlyTokens,
+    formatDateKey,
+    getAdjacentDate,
+    getAvailableDates,
+    normalizeCompareDate
+  };
+}));
+
+</script>
+<script>
+(function initBrowserImport(root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  root.AgentUsageBrowserImport = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window, function createBrowserImportApi() {
+  const COST_PER_1M_INPUT = 5.0;
+  const COST_PER_1M_OUTPUT = 15.0;
+  const MAX_SCAN_DEPTH = 8;
+  const MAX_JSONL_FILES = 5000;
+
+  const CLAUDE_PRICING_PER_1M = [
+    { pattern: /fable/i, input: 10, cacheWrite: 12.5, cacheRead: 1, output: 50 },
+    { pattern: /opus/i, input: 5, cacheWrite: 6.25, cacheRead: 0.5, output: 25 },
+    { pattern: /sonnet/i, input: 3, cacheWrite: 3.75, cacheRead: 0.3, output: 15 },
+    { pattern: /haiku/i, input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 }
+  ];
+
+  function roundCost(value) {
+    return Math.round(value * 1000000) / 1000000;
+  }
+
+  function toNumber(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  }
+
+  function sumNumericValues(value) {
+    if (typeof value === 'number' || typeof value === 'string') {
+      return toNumber(value);
+    }
+
+    if (Array.isArray(value)) {
+      return value.reduce((sum, item) => sum + sumNumericValues(item), 0);
+    }
+
+    if (value && typeof value === 'object') {
+      return Object.values(value).reduce((sum, item) => sum + sumNumericValues(item), 0);
+    }
+
+    return 0;
+  }
+
+  function getCacheCreationInputTokens(usage) {
+    if (Object.hasOwn(usage, 'cache_creation_input_tokens')) {
+      return toNumber(usage.cache_creation_input_tokens);
+    }
+
+    return sumNumericValues(usage.cache_creation);
+  }
+
+  function getClaudePricingForModel(model) {
+    const modelName = String(model || '');
+    return CLAUDE_PRICING_PER_1M.find((pricing) => pricing.pattern.test(modelName)) || null;
+  }
+
+  function estimateClaudeApiCostUsd({ model, usage }) {
+    const pricing = getClaudePricingForModel(model);
+    if (!pricing || !usage) {
+      return 0;
+    }
+
+    const inputTokens = toNumber(usage.input_tokens);
+    const cacheWriteTokens = getCacheCreationInputTokens(usage);
+    const cacheReadTokens = toNumber(usage.cache_read_input_tokens);
+    const outputTokens = toNumber(usage.output_tokens);
+
+    return roundCost(
+      (inputTokens / 1000000) * pricing.input +
+      (cacheWriteTokens / 1000000) * pricing.cacheWrite +
+      (cacheReadTokens / 1000000) * pricing.cacheRead +
+      (outputTokens / 1000000) * pricing.output
+    );
+  }
+
+  function parseJson(line) {
+    try {
+      return JSON.parse(line);
+    } catch {
+      return null;
+    }
+  }
+
+  function parseCodexJsonlLine(line) {
+    const data = parseJson(line);
+    if (!data || data.type !== 'event_msg' || data.payload?.type !== 'token_count') {
+      return null;
+    }
+
+    const usage = data.payload.info?.last_token_usage;
+    const primary = data.payload.rate_limits?.primary;
+    if (!usage || !primary) {
+      return null;
+    }
+
+    const timestamp = new Date(data.timestamp).getTime();
+    if (!Number.isFinite(timestamp)) {
+      return null;
+    }
+
+    const inputTokens = usage.input_tokens || 0;
+    const outputTokens = usage.output_tokens || 0;
+
+    return {
+      timestamp,
+      source: 'codex',
+      inputTokens,
+      outputTokens,
+      estimatedApiCostUsd: roundCost(
+        (inputTokens / 1000000) * COST_PER_1M_INPUT +
+        (outputTokens / 1000000) * COST_PER_1M_OUTPUT
+      ),
+      primaryUsedPercent: primary.used_percent ?? null,
+      primaryResetsAt: primary.resets_at ?? null
+    };
+  }
+
+  function parseClaudeCodeJsonlLine(line) {
+    const data = parseJson(line);
+    if (!data) {
+      return null;
+    }
+
+    const usage = data.message?.usage || data.usage;
+    if (!usage || typeof usage !== 'object') {
+      return null;
+    }
+
+    const timestamp = new Date(data.timestamp).getTime();
+    if (!Number.isFinite(timestamp)) {
+      return null;
+    }
+
+    const inputTokens =
+      toNumber(usage.input_tokens) +
+      getCacheCreationInputTokens(usage) +
+      toNumber(usage.cache_read_input_tokens);
+    const outputTokens = toNumber(usage.output_tokens);
+    const model = data.message?.model || data.model;
+
+    if (inputTokens === 0 && outputTokens === 0) {
+      return null;
+    }
+
+    return {
+      timestamp,
+      source: 'claude-code',
+      inputTokens,
+      outputTokens,
+      estimatedApiCostUsd: estimateClaudeApiCostUsd({ model, usage }),
+      primaryUsedPercent: null,
+      primaryResetsAt: null
+    };
+  }
+
+  function parseJsonlText(text, sourceType) {
+    const parser = sourceType === 'claude-code'
+      ? parseClaudeCodeJsonlLine
+      : parseCodexJsonlLine;
+
+    return String(text || '')
+      .split(/\r?\n/)
+      .map((line) => parser(line))
+      .filter(Boolean);
+  }
+
+  function compactUsageEvent(event) {
+    return [
+      event.timestamp,
+      event.inputTokens || 0,
+      event.outputTokens || 0,
+      event.estimatedApiCostUsd || 0,
+      event.primaryUsedPercent ?? null,
+      event.primaryResetsAt ?? null,
+      event.source || 'codex'
+    ];
+  }
+
+  function usageEventFromCompact(row) {
+    return {
+      timestamp: row[0],
+      inputTokens: row[1] || 0,
+      outputTokens: row[2] || 0,
+      estimatedApiCostUsd: row[3] || 0,
+      primaryUsedPercent: row[4] ?? null,
+      primaryResetsAt: row[5] ?? null,
+      source: row[6] || 'codex'
+    };
+  }
+
+  function normalizeEvent(event, sourceType = 'codex') {
+    if (Array.isArray(event)) {
+      const normalized = usageEventFromCompact(event);
+      return {
+        ...normalized,
+        source: event[6] || sourceType
+      };
+    }
+
+    return {
+      timestamp: event.timestamp,
+      source: event.source || sourceType,
+      inputTokens: event.inputTokens || 0,
+      outputTokens: event.outputTokens || 0,
+      estimatedApiCostUsd: event.estimatedApiCostUsd || 0,
+      primaryUsedPercent: event.primaryUsedPercent ?? null,
+      primaryResetsAt: event.primaryResetsAt ?? null
+    };
+  }
+
+  function summarizeEvents(events) {
+    const normalized = events.map((event) => normalizeEvent(event)).sort((a, b) => a.timestamp - b.timestamp);
+    const totals = normalized.reduce(
+      (acc, event) => {
+        acc.inputTokens += event.inputTokens || 0;
+        acc.outputTokens += event.outputTokens || 0;
+        acc.estimatedApiCostUsd += event.estimatedApiCostUsd || 0;
+        return acc;
+      },
+      {
+        inputTokens: 0,
+        outputTokens: 0,
+        estimatedApiCostUsd: 0
+      }
+    );
+
+    return {
+      eventCount: normalized.length,
+      firstEventAt: normalized.length ? new Date(normalized[0].timestamp).toISOString() : null,
+      lastEventAt: normalized.length ? new Date(normalized[normalized.length - 1].timestamp).toISOString() : null,
+      inputTokens: totals.inputTokens,
+      outputTokens: totals.outputTokens,
+      totalTokens: totals.inputTokens + totals.outputTokens,
+      estimatedApiCostUsd: roundCost(totals.estimatedApiCostUsd)
+    };
+  }
+
+  function buildSourceData(sourceType, source = {}) {
+    const sortedEvents = (source.events || [])
+      .map((event) => normalizeEvent(event, sourceType))
+      .sort((a, b) => a.timestamp - b.timestamp);
+
+    return {
+      sourceType,
+      label: source.label || sourceType,
+      sourceDir: source.sourceDir || null,
+      available: source.available !== false,
+      summary: summarizeEvents(sortedEvents),
+      events: sortedEvents.map(compactUsageEvent)
+    };
+  }
+
+  function buildMultiSourceReportData({ sources = {}, generatedAt = new Date() }) {
+    const builtSources = {};
+    const combinedEvents = [];
+
+    for (const [sourceType, source] of Object.entries(sources)) {
+      const sourceData = buildSourceData(sourceType, source);
+      builtSources[sourceType] = sourceData;
+      combinedEvents.push(...sourceData.events);
+    }
+
+    combinedEvents.sort((a, b) => a[0] - b[0]);
+
+    return {
+      generatedAt: generatedAt.toISOString(),
+      sourceType: 'all',
+      sourceDir: null,
+      sources: builtSources,
+      pricing: {
+        inputPerMillionUsd: COST_PER_1M_INPUT,
+        outputPerMillionUsd: COST_PER_1M_OUTPUT
+      },
+      summary: summarizeEvents(combinedEvents),
+      events: combinedEvents
+    };
+  }
+
+  function emptySource(sourceType) {
+    return {
+      label: sourceType === 'claude-code' ? 'Claude Code' : 'Codex',
+      sourceDir: null,
+      available: false,
+      events: []
+    };
+  }
+
+  function buildBrowserReportData({ existingReportData = {}, importedSource, generatedAt = new Date() }) {
+    const sources = {
+      codex: emptySource('codex'),
+      'claude-code': emptySource('claude-code'),
+      ...(existingReportData.sources || {})
+    };
+
+    sources[importedSource.sourceType] = {
+      label: importedSource.label || emptySource(importedSource.sourceType).label,
+      sourceDir: importedSource.sourceDir || null,
+      available: true,
+      events: importedSource.events || []
+    };
+
+    return buildMultiSourceReportData({
+      generatedAt,
+      sources
+    });
+  }
+
+  async function collectJsonlFilesFromHandle(directoryHandle, options = {}) {
+    const {
+      depth = 0,
+      maxDepth = MAX_SCAN_DEPTH,
+      maxFiles = MAX_JSONL_FILES,
+      path = ''
+    } = options;
+    const files = [];
+
+    if (!directoryHandle || typeof directoryHandle.entries !== 'function') {
+      throw new Error('Directory handle does not support recursive scanning.');
+    }
+
+    for await (const [name, handle] of directoryHandle.entries()) {
+      if (files.length >= maxFiles) {
+        break;
+      }
+
+      const entryPath = path ? `${path}/${name}` : name;
+      if (handle.kind === 'file' && name.toLowerCase().endsWith('.jsonl')) {
+        files.push({ path: entryPath, handle });
+      } else if (handle.kind === 'directory' && depth < maxDepth) {
+        const nested = await collectJsonlFilesFromHandle(handle, {
+          depth: depth + 1,
+          maxDepth,
+          maxFiles: maxFiles - files.length,
+          path: entryPath
+        });
+        files.push(...nested);
+      }
+    }
+
+    return files;
+  }
+
+  async function collectEventsFromDirectoryHandle(directoryHandle, sourceType) {
+    const files = await collectJsonlFilesFromHandle(directoryHandle);
+    const events = [];
+
+    for (const fileEntry of files) {
+      const file = await fileEntry.handle.getFile();
+      const text = await file.text();
+      events.push(...parseJsonlText(text, sourceType));
+    }
+
+    return {
+      events: events.sort((a, b) => a.timestamp - b.timestamp),
+      fileCount: files.length
+    };
+  }
+
+  return {
+    buildBrowserReportData,
+    buildMultiSourceReportData,
+    collectEventsFromDirectoryHandle,
+    collectJsonlFilesFromHandle,
+    parseClaudeCodeJsonlLine,
+    parseCodexJsonlLine,
+    parseJsonlText
+  };
+});
+
+</script>
+<script>
+window.CODEX_REPORT_DATA = {"generatedAt":"2026-07-03T07:52:02.941Z","sourceType":"all","sourceDir":null,"sources":{"codex":{"sourceType":"codex","label":"Codex","sourceDir":"e:\\non-existent-codex","available":false,"summary":{"eventCount":0,"firstEventAt":null,"lastEventAt":null,"inputTokens":0,"outputTokens":0,"totalTokens":0,"estimatedApiCostUsd":0},"events":[]},"claude-code":{"sourceType":"claude-code","label":"Claude Code","sourceDir":"e:\\non-existent-claude","available":false,"summary":{"eventCount":0,"firstEventAt":null,"lastEventAt":null,"inputTokens":0,"outputTokens":0,"totalTokens":0,"estimatedApiCostUsd":0},"events":[]}},"pricing":{"inputPerMillionUsd":5,"outputPerMillionUsd":15},"summary":{"eventCount":0,"firstEventAt":null,"lastEventAt":null,"inputTokens":0,"outputTokens":0,"totalTokens":0,"estimatedApiCostUsd":0},"events":[]};
+</script>
+</head>
+<body>
+  <main class="page">
+    <div class="shell">
+      <header class="mobile-report-header" aria-label="Mobile report header">
+        <div class="mobile-report-title">
+          <div class="eyebrow" data-i18n="eyebrow">Local Agent Observer</div>
+          <strong data-i18n="title">Agent Usage Lens</strong>
+          <p class="subtitle" data-i18n="subtitle">本地 Agent 使用分析与额度信号报告</p>
+          <div class="mobile-meta" aria-label="Report metadata">
+            <span class="pill" id="mobileGeneratedAt">生成: --</span>
+            <span class="pill" id="mobileDateRange">范围: --</span>
+            <span class="pill" id="mobileEventCount">事件: --</span>
+          </div>
+        </div>
+        <button class="mobile-settings-button" id="mobileSettingsButton" type="button" aria-controls="mobileSettingsDrawer" aria-expanded="false" aria-label="设置">
+          <i data-lucide="settings" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <header class="topbar desktop-topbar">
+        <div>
+          <div class="eyebrow" data-i18n="eyebrow">Local Agent Observer</div>
+          <h1 data-i18n="title">Agent Usage Lens</h1>
+          <p class="subtitle" data-i18n="subtitle">本地 Agent 使用分析与额度信号报告</p>
+        </div>
+        <div class="meta" aria-label="Report metadata">
+          <button class="import-button" id="toggleCloudConsole" type="button" style="min-height: 28px; padding: 0 10px; font-size: 12px; margin-right: 6px; display: inline-flex; align-items: center; gap: 4px;">
+            <i data-lucide="cloud" class="w-3.5 h-3.5" aria-hidden="true" style="display: inline-block;"></i>
+            <span>云端控制台 / Cloud</span>
+          </button>
+          <span class="pill" id="generatedAt">Generated: --</span>
+          <span class="pill" id="dateRange">Range: --</span>
+          <span class="pill" id="eventCount">Events: --</span>
+        </div>
+      </header>
+
+      <section class="controls desktop-controls" aria-label="Dashboard controls">
+        <div class="control bit-select-host" id="regionSelect">
+          <span data-i18n="regionLabel">区域价格</span>
+        </div>
+        <div class="control bit-select-host" id="platformSelect">
+          <span data-i18n="platformLabel">平台</span>
+        </div>
+        <div class="control bit-select-host" id="planSelect">
+          <span data-i18n="planLabel">订阅方案</span>
+        </div>
+        <div class="control bit-select-host" id="currencySelect">
+          <span data-i18n="currencyLabel">显示货币</span>
+        </div>
+        <div class="control bit-select-host" id="langSelect">
+          <span data-i18n="langLabel">语言</span>
+        </div>
+      </section>
+
+      <div class="mobile-settings-drawer" id="mobileSettingsDrawer" data-open="false" aria-hidden="true">
+        <button class="mobile-drawer-scrim" type="button" id="mobileDrawerScrim" aria-label="关闭"></button>
+        <section class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="mobileDrawerTitle">
+          <div class="mobile-drawer-handle" aria-hidden="true"></div>
+          <div class="mobile-drawer-header">
+            <h2 class="mobile-drawer-title" id="mobileDrawerTitle" data-i18n="filtersTitle">筛选设置</h2>
+            <button class="mobile-drawer-close" id="mobileDrawerClose" type="button" aria-label="关闭">
+              <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="mobile-controls" id="mobileControls" aria-label="Mobile dashboard controls">
+            <div class="control bit-select-host" id="mobileRegionSelect">
+              <span data-i18n="regionLabel">区域价格</span>
+            </div>
+            <div class="control bit-select-host" id="mobilePlatformSelect">
+              <span data-i18n="platformLabel">平台</span>
+            </div>
+            <div class="control bit-select-host" id="mobilePlanSelect">
+              <span data-i18n="planLabel">订阅方案</span>
+            </div>
+            <div class="control bit-select-host" id="mobileCurrencySelect">
+              <span data-i18n="currencyLabel">显示货币</span>
+            </div>
+            <div class="control bit-select-host" id="mobileLangSelect">
+              <span data-i18n="langLabel">语言</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="browser-import-panel" id="browserImportPanel" aria-label="Browser directory import">
+        <div class="browser-import-copy">
+          <div class="panel-kicker">Browser Import</div>
+          <h2>从本机目录刷新数据</h2>
+          <p>不知道 .jsonl 在哪就选下面这些父目录；本页会递归查找子文件夹，只读取本机文件，不上传。</p>
+          <div class="path-hints">
+            <div class="path-hint">
+              <strong>Codex</strong>
+              <code>C:\Users\&lt;you&gt;\.codex\sessions</code>
+              <span>选择 sessions 目录；日志通常在按日期分层的子目录里。</span>
+            </div>
+            <div class="path-hint">
+              <strong>Claude Code</strong>
+              <code>C:\Users\&lt;you&gt;\.claude\projects</code>
+              <span>选择 projects 目录；JSONL 通常藏在项目名子目录下。</span>
+            </div>
+          </div>
+          <p id="browserImportStatus" data-state="idle">Chrome 或 Edge 支持直接选择目录；其他浏览器请继续使用 CLI 生成报告。</p>
+        </div>
+        <div class="browser-import-actions">
+          <button type="button" class="import-button" id="chooseCodexDirectory">
+            <i data-lucide="folder-open" class="w-4 h-4" aria-hidden="true"></i>
+            <span>选择 Codex sessions</span>
+          </button>
+          <button type="button" class="import-button" id="chooseClaudeDirectory">
+            <i data-lucide="folder-open" class="w-4 h-4" aria-hidden="true"></i>
+            <span>选择 Claude projects</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Shared View Top Banner -->
+      <section class="panel" id="sharedViewBanner" style="display: none; align-items: center; justify-content: space-between; gap: 16px; border-color: rgba(52, 211, 153, 0.3); background: linear-gradient(135deg, rgba(52, 211, 153, 0.08), rgba(9, 11, 16, 0.94));">
+        <div>
+          <div class="panel-kicker" style="color: var(--good);">Shared Report View / 共享视图</div>
+          <h2 id="sharedReportTitle" style="margin: 4px 0; font-size: 18px;">共享合并报告</h2>
+          <p class="subtitle" style="font-size: 12px;">这是由用户分享的多份报告合并后的视图（只读 / Read-only）。</p>
+        </div>
+        <button type="button" class="import-button" id="exitSharedView" style="min-height: 36px; padding: 0 12px; border-color: var(--accent); color: var(--accent);">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>返回本地模式 / Exit</span>
+        </button>
+      </section>
+
+      <!-- Cloud Console Panel -->
+      <section class="panel" id="cloudConsolePanel" style="display: none; flex-direction: column; gap: 16px;">
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker">Cloud Dashboard</div>
+            <h2 id="cloudTitle">云端控制台</h2>
+          </div>
+          <button type="button" class="import-button" id="closeCloudConsole" style="min-height: 36px; padding: 0 10px;">
+            <i data-lucide="x" class="w-4 h-4"></i>
+            <span>返回本地 / Back</span>
+          </button>
+        </div>
+        
+        <!-- Auth View (Hidden when logged in) -->
+        <div id="cloudAuthView" style="display: flex; flex-direction: column; gap: 12px; max-width: 400px; margin: 0 auto; width: 100%; padding: 20px 0;">
+          <h3 style="font-size: 18px; font-weight: 800; text-align: center;" id="authPanelTitle">用户登录 / Sign In</h3>
+          <div class="control" style="gap: 4px;">
+            <span>邮箱 / Email</span>
+            <input type="email" id="authEmail" class="bit-select-trigger" style="padding: 0 12px; min-height: 40px;" placeholder="name@example.com">
+          </div>
+          <div class="control" style="gap: 4px;">
+            <span>密码 / Password</span>
+            <input type="password" id="authPassword" class="bit-select-trigger" style="padding: 0 12px; min-height: 40px;" placeholder="••••••••">
+          </div>
+          <p id="authMessage" style="font-size: 13px; color: var(--warn); text-align: center; margin: 0; min-height: 20px;"></p>
+          <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button type="button" class="import-button" id="submitLogin" style="flex: 1; min-height: 40px; background: linear-gradient(135deg, rgba(129, 140, 248, 0.4), rgba(192, 132, 252, 0.2));">登录 / Log In</button>
+            <button type="button" class="import-button" id="submitRegister" style="flex: 1; min-height: 40px;">注册 / Register</button>
+          </div>
+        </div>
+
+        <!-- Dashboard View (Shown when logged in) -->
+        <div id="cloudDashboardView" style="display: none; flex-direction: column; gap: 16px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+            <div>
+              <span>已登录账户: </span><strong id="loggedInUserEmail" style="color: var(--accent);">--</strong>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="import-button" id="uploadCurrentReport" style="min-height: 36px; padding: 0 12px; background: linear-gradient(135deg, rgba(52, 211, 153, 0.3), rgba(129, 140, 248, 0.1));">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span>上传当前本地数据 / Upload Current Data</span>
+              </button>
+              <button type="button" class="import-button" id="cloudLogout" style="min-height: 36px; padding: 0 12px; border-color: var(--warn); color: var(--warn);">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>登出 / Logout</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cloud Reports List -->
+          <div>
+            <h3 style="font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+              <span>您的云端报告 / Your Cloud Reports</span>
+              <button type="button" class="import-button" id="refreshCloudReports" style="min-height: 28px; padding: 0 8px; font-size: 11px;">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                <span>刷新 / Refresh</span>
+              </button>
+            </h3>
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;" id="cloudReportsTable">
+                <thead>
+                  <tr style="border-bottom: 2px solid var(--border); color: var(--muted);">
+                    <th style="padding: 8px; width: 40px;"><input type="checkbox" id="selectAllReports"></th>
+                    <th style="padding: 8px;">报告名称 / Report Name</th>
+                    <th style="padding: 8px;">事件数 / Events</th>
+                    <th style="padding: 8px;">总 Tokens / Tokens</th>
+                    <th style="padding: 8px;">上传时间 / Uploaded At</th>
+                    <th style="padding: 8px; width: 80px; text-align: right;">操作 / Action</th>
+                  </tr>
+                </thead>
+                <tbody id="cloudReportsList">
+                  <!-- Dynamic rows -->
+                </tbody>
+              </table>
+              <div id="noCloudReportsMessage" style="padding: 24px; text-align: center; color: var(--muted);" class="footnote">暂无云端报告，您可在上方点击上传当前本地数据。</div>
+            </div>
+          </div>
+
+          <!-- Sharing Section -->
+          <div id="mergeShareControls" style="display: none; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: rgba(13, 17, 25, 0.4); margin-top: 10px; flex-direction: column; gap: 12px;">
+            <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: var(--accent);">合并与共享 / Merge & Share</h4>
+            <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+              <div class="control" style="flex: 1; min-width: 200px; gap: 4px;">
+                <span>共享视图名称 / Share View Name</span>
+                <input type="text" id="shareName" class="bit-select-trigger" style="padding: 0 12px; min-height: 38px;" placeholder="例如: 团队合并报告">
+              </div>
+              <button type="button" class="import-button" id="previewMergedReports" style="min-height: 38px; padding: 0 16px; background: linear-gradient(135deg, rgba(52, 211, 153, 0.3), rgba(129, 140, 248, 0.1));">
+                <i data-lucide="combine" class="w-4 h-4"></i>
+                <span>合并并预览 / Merge & Preview</span>
+              </button>
+              <button type="button" class="import-button" id="createShareLink" style="min-height: 38px; padding: 0 16px; background: linear-gradient(135deg, rgba(129, 140, 248, 0.4), rgba(192, 132, 252, 0.3));">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+                <span>生成共享链接 / Generate Link</span>
+              </button>
+            </div>
+            <div id="shareResultContainer" style="display: none; flex-direction: column; gap: 8px; margin-top: 6px;">
+              <span>已生成的共享链接（在任何网络直连可用）：</span>
+              <div style="display: flex; gap: 10px;">
+                <input type="text" id="shareUrlInput" readonly class="bit-select-trigger" style="flex: 1; padding: 0 12px; min-height: 38px; color: var(--good); background: rgba(0, 0, 0, 0.2);" onclick="this.select()">
+                <button type="button" class="import-button" id="copyShareUrl" style="min-height: 38px; padding: 0 12px;">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                  <span>复制 / Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="source-overview" aria-label="Report source overview">
+        <article class="source-summary-panel">
+          <div>
+            <div class="panel-kicker">Active view</div>
+            <h2 id="sourceType">Combined</h2>
+            <p id="sourcePath">--</p>
+          </div>
+          <p class="privacy-notice" id="privacyNotice">This report was generated locally from the selected source directories. It does not upload data.</p>
+        </article>
+
+        <article class="usage-hint-panel">
+          <div>
+            <div class="panel-kicker">Quota signal</div>
+            <h2 id="primaryRemaining">Primary: --</h2>
+            <p id="primaryReset">Reset: --</p>
+          </div>
+          <p class="usage-hint-note">Live reminders will require explicit watch mode.</p>
+        </article>
+      </section>
+
+      <section class="source-grid" aria-label="Data sources">
+        <button type="button" class="source-card source-card-active" data-source-card="combined">
+          <span>Combined</span>
+          <strong>Active</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="codex">
+          <span>Codex</span>
+          <strong>Available</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="claude-code">
+          <span>Claude Code</span>
+          <strong>Available</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="cursor" aria-disabled="true" disabled>
+          <span>Cursor</span>
+          <strong>Planned</strong>
+        </button>
+        <button type="button" class="source-card" data-source-card="custom-jsonl" aria-disabled="true" disabled>
+          <span>Custom JSONL</span>
+          <strong>Planned</strong>
+        </button>
+      </section>
+
+      <section class="empty-state" id="emptyState" role="status" hidden>
+        <strong data-i18n="emptyTitle">等待报告数据</strong>
+        <span id="emptyStateText">Run node analyze.js, then reopen this page.</span>
+      </section>
+
+      <section class="metrics" aria-label="Key metrics">
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="savings">累计节约成本</span>
+            <i data-lucide="piggy-bank" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-unit" id="currencySymbol">¥</span>
+            <span class="metric-main good" id="savingsVal">0.00</span>
+          </div>
+          <div class="metric-note" data-i18n="savingsNote">对比 API 估算成本</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="tokens">总处理 Tokens</span>
+            <i data-lucide="activity" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-main primary" id="tokensVal">0</span>
+          </div>
+          <div class="metric-note" id="tokenSplit">Input -- / Output --</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="limitAvg">限额估算均值</span>
+            <i data-lucide="gauge" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-unit" id="limitSymbol">¥</span>
+            <span class="metric-main secondary" id="limitVal">0.00</span>
+          </div>
+          <div class="metric-note" data-i18n="limitNote">按 Primary 5H 窗口估算</div>
+        </article>
+
+        <article class="card">
+          <div class="card-heading">
+            <span data-i18n="hits">限额耗尽次数</span>
+            <i data-lucide="alert-triangle" class="w-5 h-5" aria-hidden="true"></i>
+          </div>
+          <div class="metric">
+            <span class="metric-unit" id="hitsSymbol"></span>
+            <span class="metric-main warn" id="hitsVal">0</span>
+            <span class="metric-unit" id="hitsUnit" data-i18n="times">次</span>
+          </div>
+          <div class="metric-note" data-i18n="hitsNote">Primary 使用率达到 99%+</div>
+        </article>
+      </section>
+
+      <section class="grid-2">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="barTitle">每日消耗走势</h2>
+              <p class="panel-caption" data-i18n="barCaption">Input / Output tokens by day</p>
+            </div>
+          </div>
+          <div id="barChart" class="chart" data-chart role="img" aria-label="Daily input and output token chart"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="areaTitle">累计节省成本增长</h2>
+              <p class="panel-caption" data-i18n="areaCaption">Estimated API cost minus subscription cost</p>
+            </div>
+          </div>
+          <div id="areaChart" class="chart" data-chart role="img" aria-label="Cumulative savings chart"></div>
+        </article>
+      </section>
+
+      <section class="grid-3">
+        <article class="panel activity-panel">
+          <div class="panel-header activity-panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="radarTitle">24 小时编码作息</h2>
+              <p class="panel-caption" data-i18n="radarCaption">Hourly token distribution</p>
+            </div>
+            <div class="activity-tools" aria-label="Activity day controls">
+              <div class="activity-select-grid">
+                <div class="mini-control bit-select-host" id="radarDateSelect">
+                  <span data-i18n="activityDateLabel">主日期</span>
+                </div>
+                <div class="mini-control bit-select-host" id="compareDateSelect">
+                  <span data-i18n="compareDateLabel">对比日期</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="activity-chart-shell">
+            <button class="icon-button activity-nav-button activity-nav-prev" id="prevActivityDay" type="button" aria-label="Previous activity day" title="Previous activity day">
+              <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+            <div id="radarChart" class="chart tall" data-chart role="img" aria-label="Hourly coding activity chart"></div>
+            <button class="icon-button activity-nav-button activity-nav-next" id="nextActivityDay" type="button" aria-label="Next activity day" title="Next activity day">
+              <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" data-i18n="scatterTitle">Primary 额度时间线</h2>
+              <p class="panel-caption" data-i18n="scatterCaption">5-minute resampled usage percent, zoomable</p>
+            </div>
+          </div>
+          <div id="scatterChart" class="chart tall" data-chart role="img" aria-label="Primary rate limit usage timeline"></div>
+        </article>
+      </section>
+
+      <p class="footnote" data-i18n="pricingDisclaimer">订阅价格受区域、汇率和平台政策影响；本页仅用于本地估算。</p>
+    </div>
+  </main>
+
+  <script>
+    const activity = window.CodexActivity;
+    const browserImport = window.AgentUsageBrowserImport || null;
+    let reportData = window.CODEX_REPORT_DATA || null;
+    let allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+    const VIEW_SOURCE_TYPES = ['combined', 'codex', 'claude-code'];
+    let currentSourceView = 'combined';
+    let rawEvents = getViewEvents(currentSourceView);
+    let availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
+
+    const i18n = {
+      zh: {
+        eyebrow: 'Local Agent Observer',
+        title: 'Agent Usage Lens',
+        subtitle: '本地 Agent 使用分析与额度信号报告',
+        regionLabel: '区域价格',
+        platformLabel: '平台',
+        planLabel: '订阅方案',
+        currencyLabel: '显示货币',
+        langLabel: '语言',
+        filtersTitle: '筛选设置',
+        settings: '设置',
+        close: '关闭',
+        activityDateLabel: '主日期',
+        compareDateLabel: '对比日期',
+        emptyTitle: '等待报告数据',
+        missingData: '未找到嵌入式报告数据。请先运行 node analyze.js report，然后打开生成的 HTML 文件。',
+        emptyData: '当前视图没有找到 token usage 事件。',
+        missingCharts: '图表库没有加载成功。请检查网络后重新打开本页。',
+        savings: '累计节约成本',
+        savingsNote: '对比 API 估算成本',
+        tokens: '总处理 Tokens',
+        apiCost: 'API 估算成本',
+        apiCostNote: '按 Claude 模型和缓存 token 估算',
+        avgDailyCost: '平均每日成本',
+        avgDailyCostNote: '按报告时间范围估算',
+        limitAvg: '限额估算均值',
+        limitNote: '按 Primary 5H 窗口估算',
+        hits: '限额耗尽次数',
+        hitsNote: 'Primary 使用率达到 99%+',
+        quotaUnavailable: 'Claude Code 日志不包含 Primary 配额信号',
+        times: '次',
+        perDay: '/日',
+        barTitle: '每日消耗走势',
+        barCaption: '按天聚合 Input / Output tokens',
+        areaTitle: '累计节省成本增长',
+        areaCaption: 'API 估算成本减订阅成本',
+        radarTitle: '24 小时编码作息',
+        radarCaption: '按小时聚合 token 活动',
+        costTrendTitle: '每日 API 成本趋势',
+        costTrendCaption: '按天聚合 Claude Code 估算成本',
+        scatterTitle: 'Primary 额度时间线',
+        scatterCaption: '每 5 分钟重采样，支持缩放',
+        pricingDisclaimer: '订阅价格受区域、汇率和平台政策影响；本页仅用于本地估算。',
+        input: 'Input',
+        output: 'Output',
+        netSavings: '净节约',
+        normal: '正常',
+        peakLimit: '极限峰值',
+        used: '已使用',
+        allTime: '全部时间',
+        noCompare: '不对比',
+        generated: '生成',
+        range: '范围',
+        events: '事件',
+        planPlus: 'ChatGPT Plus',
+        planPro5x: 'ChatGPT Pro x5',
+        planPro: 'ChatGPT Pro x20',
+        claudePlanPro: 'Claude Pro',
+        claudePlanMax5x: 'Claude Max 5x',
+        claudePlanMax20x: 'Claude Max 20x',
+        inputShort: 'Input',
+        outputShort: 'Output'
+      },
+      en: {
+        eyebrow: 'Local Agent Observer',
+        title: 'Agent Usage Lens',
+        subtitle: 'Local Agent usage analytics and quota signals',
+        regionLabel: 'Region pricing',
+        platformLabel: 'Platform',
+        planLabel: 'Subscription',
+        currencyLabel: 'Currency',
+        langLabel: 'Language',
+        filtersTitle: 'Settings',
+        settings: 'Settings',
+        close: 'Close',
+        activityDateLabel: 'Main date',
+        compareDateLabel: 'Compare date',
+        emptyTitle: 'Waiting for report data',
+        missingData: 'Embedded report data was not found. Run node analyze.js report, then open the generated HTML file.',
+        emptyData: 'No token usage events were found in the current view.',
+        missingCharts: 'The chart library did not load. Check your network and reopen this page.',
+        savings: 'Cumulative savings',
+        savingsNote: 'Compared with estimated API cost',
+        tokens: 'Total processed tokens',
+        apiCost: 'Estimated API cost',
+        apiCostNote: 'Estimated from Claude model and cache tokens',
+        avgDailyCost: 'Average daily cost',
+        avgDailyCostNote: 'Estimated over the report date range',
+        limitAvg: 'Estimated limit average',
+        limitNote: 'Estimated from Primary 5H windows',
+        hits: 'Limit depleted count',
+        hitsNote: 'Primary usage reached 99%+',
+        quotaUnavailable: 'Claude Code logs do not include Primary quota signals',
+        times: 'times',
+        perDay: '/day',
+        barTitle: 'Daily usage trend',
+        barCaption: 'Daily Input / Output token totals',
+        areaTitle: 'Cumulative savings growth',
+        areaCaption: 'Estimated API cost minus subscription cost',
+        radarTitle: '24-hour coding pattern',
+        radarCaption: 'Hourly token activity',
+        costTrendTitle: 'Daily API cost trend',
+        costTrendCaption: 'Daily Claude Code estimated cost totals',
+        scatterTitle: 'Primary limit timeline',
+        scatterCaption: '5-minute resampling, zoomable',
+        pricingDisclaimer: 'Subscription prices vary by region, exchange rate, and platform policy; this page is a local estimate only.',
+        input: 'Input',
+        output: 'Output',
+        netSavings: 'Net savings',
+        normal: 'Normal',
+        peakLimit: 'Peak limit',
+        used: 'Used',
+        allTime: 'All time',
+        noCompare: 'No comparison',
+        generated: 'Generated',
+        range: 'Range',
+        events: 'Events',
+        planPlus: 'ChatGPT Plus',
+        planPro5x: 'ChatGPT Pro x5',
+        planPro: 'ChatGPT Pro x20',
+        claudePlanPro: 'Claude Pro',
+        claudePlanMax5x: 'Claude Max 5x',
+        claudePlanMax20x: 'Claude Max 20x',
+        inputShort: 'Input',
+        outputShort: 'Output'
+      }
+    };
+
+    const CURRENCIES = {
+      USD: { label: { zh: 'USD ($)', en: 'USD ($)' }, rate: 1.0, symbol: '$' },
+      CNY: { label: { zh: 'CNY (¥)', en: 'CNY (¥)' }, rate: 7.2, symbol: '¥' },
+      JPY: { label: { zh: 'JPY (¥)', en: 'JPY (¥)' }, rate: 150.0, symbol: '¥' },
+      EUR: { label: { zh: 'EUR (€)', en: 'EUR (€)' }, rate: 0.93, symbol: '€' },
+      GBP: { label: { zh: 'GBP (£)', en: 'GBP (£)' }, rate: 0.79, symbol: '£' },
+      TRY: { label: { zh: 'TRY (₺)', en: 'TRY (₺)' }, rate: 33.0, symbol: '₺' },
+      NGN: { label: { zh: 'NGN (₦)', en: 'NGN (₦)' }, rate: 1500.0, symbol: '₦' },
+      EGP: { label: { zh: 'EGP (E£)', en: 'EGP (E£)' }, rate: 48.0, symbol: 'E£' }
+    };
+
+    const REGIONAL_PRICING = {
+      US: { label: 'US', currency: 'USD', plus: 20, pro5x: 100, pro: 200, taxRate: 8 },
+      JP: { label: 'Japan', currency: 'JPY', plus: 3000, pro5x: 16800, pro: 30000, taxRate: 0 },
+      TR: { label: 'Turkey', currency: 'TRY', plus: 499.99, pro5x: 2499.99, pro: 4999.99, taxRate: 0 },
+      NG: { label: 'Nigeria', currency: 'NGN', plus: 15000, pro5x: 75000, pro: 150000, taxRate: 0 },
+      EU: { label: 'Europe', currency: 'EUR', plus: 22.99, pro5x: 114.99, pro: 229.99, taxRate: 0 },
+      UK: { label: 'UK', currency: 'GBP', plus: 19.99, pro5x: 99.99, pro: 199.99, taxRate: 0 },
+      CN: { label: 'China', currency: 'CNY', plus: 145, pro5x: 725, pro: 1450, taxRate: 0 }
+    };
+
+    const CHATGPT_PLANS = {
+      plus: { nameKey: 'planPlus' },
+      pro5x: { nameKey: 'planPro5x' },
+      pro: { nameKey: 'planPro' }
+    };
+
+    const CLAUDE_PLANS = {
+      claudePro: { nameKey: 'claudePlanPro' },
+      claudeMax5x: { nameKey: 'claudePlanMax5x' },
+      claudeMax20x: { nameKey: 'claudePlanMax20x' }
+    };
+
+    const CLAUDE_REGIONAL_PRICING = {
+      US: { label: 'US', currency: 'USD', claudePro: 20, claudeMax5x: 100, claudeMax20x: 200, taxRate: 8 },
+      JP: { label: 'Japan', currency: 'JPY', claudePro: 3000, claudeMax5x: 16800, claudeMax20x: 30000, taxRate: 0 },
+      TR: { label: 'Turkey', currency: 'TRY', claudePro: 499.99, claudeMax5x: 2499.99, claudeMax20x: 4999.99, taxRate: 0 },
+      NG: { label: 'Nigeria', currency: 'NGN', claudePro: 15000, claudeMax5x: 75000, claudeMax20x: 150000, taxRate: 0 },
+      EU: { label: 'Europe', currency: 'EUR', claudePro: 22.99, claudeMax5x: 114.99, claudeMax20x: 229.99, taxRate: 0 },
+      UK: { label: 'UK', currency: 'GBP', claudePro: 19.99, claudeMax5x: 99.99, claudeMax20x: 199.99, taxRate: 0 },
+      CN: { label: 'China', currency: 'CNY', claudePro: 145, claudeMax5x: 725, claudeMax20x: 1450, taxRate: 0 }
+    };
+
+    const PLATFORMS = {
+      web: { label: 'Web' },
+      ios: { label: 'iOS App Store' },
+      android: { label: 'Google Play' }
+    };
+
+    const LANGS = {
+      zh: { label: { zh: '中文', en: '中文' } },
+      en: { label: { zh: 'English', en: 'English' } }
+    };
+
+    let currentLang = 'zh';
+    let currentCurrency = 'CNY';
+    let currentRegion = 'US';
+    let currentPlatform = 'web';
+    let currentPlan = detectPlan();
+    let currentRadarDate = availableActivityDates.at(-1) || 'all';
+    let currentCompareDate = 'none';
+
+    const charts = {};
+    let chartResizeTimer = null;
+    let chartsInitialized = false;
+    const globalControlGroups = {
+      region: ['regionSelect', 'mobileRegionSelect'],
+      platform: ['platformSelect', 'mobilePlatformSelect'],
+      plan: ['planSelect', 'mobilePlanSelect'],
+      currency: ['currencySelect', 'mobileCurrencySelect'],
+      lang: ['langSelect', 'mobileLangSelect']
+    };
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+
+    function getSourceData(sourceType) {
+      return reportData?.sources?.[sourceType] || null;
+    }
+
+    function isViewSourceType(sourceType) {
+      return VIEW_SOURCE_TYPES.includes(sourceType);
+    }
+
+    function getViewEvents(sourceType = currentSourceView) {
+      if (sourceType === 'combined') {
+        return allEvents;
+      }
+
+      return Array.isArray(getSourceData(sourceType)?.events)
+        ? getSourceData(sourceType).events
+        : [];
+    }
+
+    function getViewSummary(sourceType = currentSourceView) {
+      if (sourceType === 'combined') {
+        return reportData?.summary || {};
+      }
+
+      return getSourceData(sourceType)?.summary || {};
+    }
+
+    function refreshViewEvents() {
+      rawEvents = getViewEvents(currentSourceView);
+      availableActivityDates = activity ? activity.getAvailableDates(rawEvents) : [];
+      currentRadarDate = availableActivityDates.at(-1) || 'all';
+      currentCompareDate = 'none';
+    }
+
+    function getSourceType() {
+      return currentSourceView;
+    }
+
+    function isClaudeCodeSource() {
+      return getSourceType() === 'claude-code';
+    }
+
+    function hasQuotaSignals() {
+      return rawEvents.some((event) => event[4] !== null && event[4] !== undefined);
+    }
+
+    function getPlanCatalog() {
+      return isClaudeCodeSource() ? CLAUDE_PLANS : CHATGPT_PLANS;
+    }
+
+    function getRegionalPricingTable() {
+      return isClaudeCodeSource() ? CLAUDE_REGIONAL_PRICING : REGIONAL_PRICING;
+    }
+
+    function getDefaultPlanForSource() {
+      return isClaudeCodeSource() ? 'claudePro' : 'plus';
+    }
+
+    function normalizeCurrentPlan() {
+      if (!Object.hasOwn(getPlanCatalog(), currentPlan)) {
+        currentPlan = getDefaultPlanForSource();
+      }
+    }
+
+    function detectPlan() {
+      if (isClaudeCodeSource()) {
+        return getDefaultPlanForSource();
+      }
+
+      const windows = {};
+      for (const event of rawEvents) {
+        const [, , , costUsd, primaryPercent, primaryReset] = event;
+        if (!primaryReset || primaryPercent === null) continue;
+        windows[primaryReset] ||= { costUsd: 0, minPercent: 100, maxPercent: 0 };
+        windows[primaryReset].costUsd += costUsd || 0;
+        windows[primaryReset].minPercent = Math.min(windows[primaryReset].minPercent, primaryPercent);
+        windows[primaryReset].maxPercent = Math.max(windows[primaryReset].maxPercent, primaryPercent);
+      }
+
+      const estimates = Object.values(windows)
+        .map((windowData) => {
+          const delta = windowData.maxPercent - windowData.minPercent;
+          return delta > 0 ? windowData.costUsd / (delta / 100) : 0;
+        })
+        .filter((value) => value > 0 && value < 2000);
+
+      const avg = estimates.length
+        ? estimates.reduce((sum, value) => sum + value, 0) / estimates.length
+        : 0;
+
+      if (avg > 100) return 'pro5x';
+      if (avg > 50) return 'pro';
+      return getDefaultPlanForSource();
+    }
+
+    const bitSelectRegistry = new Map();
+
+    function closeBitSelects(exceptHost) {
+      bitSelectRegistry.forEach((api, host) => {
+        if (host !== exceptHost) {
+          api.close();
+        }
+      });
+    }
+
+    function clampNumber(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function positionBitSelectMenu(host, menu) {
+      const trigger = host.querySelector('.bit-select-trigger');
+      if (!trigger || host.dataset.open !== 'true') return;
+
+      const gutter = 12;
+      const triggerRect = trigger.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const minWidth = host.classList.contains('mini-control') ? 168 : triggerRect.width;
+      const width = Math.min(Math.max(triggerRect.width, minWidth), viewportWidth - gutter * 2);
+      const left = clampNumber(triggerRect.left, gutter, Math.max(gutter, viewportWidth - width - gutter));
+      const spaceBelow = viewportHeight - triggerRect.bottom - gutter;
+      const spaceAbove = triggerRect.top - gutter;
+      const opensUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const availableSpace = opensUp ? spaceAbove - 8 : spaceBelow - 8;
+      const maxHeight = clampNumber(availableSpace, 128, 288);
+
+      menu.style.setProperty('--bit-select-width', `${Math.round(width)}px`);
+      menu.style.setProperty('--bit-select-max-height', `${Math.round(maxHeight)}px`);
+
+      const menuHeight = Math.min(menu.scrollHeight || maxHeight, maxHeight);
+      const preferredTop = opensUp
+        ? triggerRect.top - menuHeight - 8
+        : triggerRect.bottom + 8;
+      const top = clampNumber(preferredTop, gutter, Math.max(gutter, viewportHeight - menuHeight - gutter));
+
+      menu.style.setProperty('--bit-select-left', `${Math.round(left)}px`);
+      menu.style.setProperty('--bit-select-top', `${Math.round(top)}px`);
+      host.dataset.placement = opensUp ? 'top' : 'bottom';
+    }
+
+    function repositionOpenBitSelects() {
+      bitSelectRegistry.forEach((api) => api.reposition?.());
+    }
+
+    function createBitSelect(host) {
+      if (bitSelectRegistry.has(host)) {
+        return bitSelectRegistry.get(host);
+      }
+
+      const label = host.querySelector(':scope > span');
+      const trigger = document.createElement('button');
+      const valueNode = document.createElement('span');
+      const chevron = document.createElement('i');
+      const menu = document.createElement('div');
+      const state = {
+        disabled: false,
+        open: false,
+        options: [],
+        value: null
+      };
+
+      trigger.type = 'button';
+      trigger.className = 'bit-select-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (label) {
+        if (!label.id) label.id = `${host.id}Label`;
+        trigger.setAttribute('aria-labelledby', label.id);
+      }
+
+      valueNode.className = 'bit-select-value';
+      chevron.className = 'bit-select-chevron';
+      chevron.setAttribute('data-lucide', 'chevron-down');
+      chevron.setAttribute('aria-hidden', 'true');
+      menu.className = 'bit-select-menu';
+      menu.setAttribute('role', 'listbox');
+
+      trigger.append(valueNode, chevron);
+      host.append(trigger, menu);
+
+      function selectedOption() {
+        return state.options.find((option) => option.value === state.value) || state.options[0];
+      }
+
+      function renderTrigger() {
+        const selected = selectedOption();
+        valueNode.textContent = selected ? selected.label : '';
+        trigger.disabled = state.disabled;
+        trigger.setAttribute('aria-expanded', String(state.open));
+        host.dataset.open = String(state.open);
+        host.dataset.disabled = String(state.disabled);
+      }
+
+      function selectValue(value, emitChange = true) {
+        state.value = value;
+        state.open = false;
+        render();
+        if (emitChange) {
+          host.dispatchEvent(new CustomEvent('change', { bubbles: true }));
+        }
+      }
+
+      function renderMenu() {
+        menu.innerHTML = '';
+        state.options.forEach((option) => {
+          const item = document.createElement('button');
+          const text = document.createElement('span');
+          const check = document.createElement('span');
+          item.type = 'button';
+          item.className = 'bit-select-option';
+          item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', String(option.value === state.value));
+          item.dataset.value = option.value;
+          text.textContent = option.label;
+          check.className = 'bit-select-check';
+          check.setAttribute('aria-hidden', 'true');
+          item.append(text, check);
+          item.addEventListener('click', () => selectValue(option.value));
+          item.addEventListener('keydown', (event) => {
+            const items = Array.from(menu.querySelectorAll('.bit-select-option'));
+            const index = items.indexOf(item);
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              items[Math.min(items.length - 1, index + 1)]?.focus();
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              items[Math.max(0, index - 1)]?.focus();
+            } else if (event.key === 'Escape') {
+              state.open = false;
+              render();
+              trigger.focus();
+            }
+          });
+          menu.appendChild(item);
+        });
+      }
+
+      function render() {
+        renderTrigger();
+        renderMenu();
+        if (window.lucide) {
+          window.lucide.createIcons({ root: host });
+        }
+        if (state.open) {
+          positionBitSelectMenu(host, menu);
+        }
+      }
+
+      function open() {
+        if (state.disabled) return;
+        closeBitSelects(host);
+        state.open = true;
+        render();
+        positionBitSelectMenu(host, menu);
+        const selected = menu.querySelector('[aria-selected="true"]');
+        selected?.focus();
+      }
+
+      function close() {
+        if (!state.open) return;
+        state.open = false;
+        render();
+      }
+
+      trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (state.open) {
+          close();
+        } else {
+          open();
+        }
+      });
+
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          open();
+        } else if (event.key === 'Escape') {
+          close();
+        }
+      });
+
+      Object.defineProperty(host, 'value', {
+        get() {
+          return state.value;
+        },
+        set(value) {
+          selectValue(value, false);
+        }
+      });
+
+      Object.defineProperty(host, 'disabled', {
+        get() {
+          return state.disabled;
+        },
+        set(value) {
+          state.disabled = Boolean(value);
+          if (state.disabled) {
+            state.open = false;
+          }
+          render();
+        }
+      });
+
+      const api = {
+        close,
+        reposition() {
+          if (state.open) {
+            positionBitSelectMenu(host, menu);
+          }
+        },
+        setOptions(options, selectedValue) {
+          state.options = options;
+          state.value = options.some((option) => option.value === selectedValue)
+            ? selectedValue
+            : options[0]?.value || null;
+          render();
+        }
+      };
+
+      bitSelectRegistry.set(host, api);
+      render();
+      return api;
+    }
+
+    document.addEventListener('click', () => closeBitSelects());
+    window.addEventListener('resize', repositionOpenBitSelects);
+    window.addEventListener('scroll', repositionOpenBitSelects, true);
+
+    function setOptions(host, options, selectedValue) {
+      if (!host) return;
+      createBitSelect(host).setOptions(options, selectedValue);
+    }
+
+    function setMirroredOptions(ids, options, selectedValue) {
+      ids.forEach((id) => setOptions($(id), options, selectedValue));
+    }
+
+    function bindMirroredSelects(ids, handler) {
+      ids.forEach((id) => {
+        const host = $(id);
+        if (host) {
+          host.addEventListener('change', handler);
+        }
+      });
+    }
+
+    function setNodeText(id, value) {
+      const node = $(id);
+      if (node) {
+        node.textContent = value;
+      }
+    }
+
+    function setDataI18nText(key, value) {
+      document.querySelectorAll(`[data-i18n="${key}"]`).forEach((node) => {
+        node.textContent = value;
+      });
+    }
+
+    function setGlobalControlOptions() {
+      setMirroredOptions(globalControlGroups.region, Object.entries(getRegionalPricingTable()).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentRegion);
+
+      setMirroredOptions(globalControlGroups.platform, Object.entries(PLATFORMS).map(([value, data]) => ({
+        value,
+        label: data.label
+      })), currentPlatform);
+
+      initDynamicOptions();
+    }
+
+    function formatDateKey(time) {
+      return activity.formatDateKey(time);
+    }
+
+    function formatDateTime(value) {
+      if (!value) return '--';
+      const date = new Date(value);
+      return date.toLocaleString(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatCompactNumber(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        notation: value >= 100000 ? 'compact' : 'standard',
+        maximumFractionDigits: value >= 100000 ? 2 : 0
+      }).format(value || 0);
+    }
+
+    function formatPlainNumber(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US').format(value || 0);
+    }
+
+    function formatCurrencyValue(value) {
+      return new Intl.NumberFormat(currentLang === 'zh' ? 'zh-CN' : 'en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value || 0);
+    }
+
+    function getPlanCostUSD(planKey) {
+      const regionalPricing = getRegionalPricingTable();
+      const regionData = regionalPricing[currentRegion] || Object.values(regionalPricing)[0];
+      const currencyData = CURRENCIES[regionData.currency];
+      const localCost = regionData[planKey] * (1 + (regionData.taxRate || 0) / 100);
+      return localCost / currencyData.rate;
+    }
+
+    function getPlanOptions() {
+      const text = i18n[currentLang];
+      const regionalPricing = getRegionalPricingTable();
+      const regionData = regionalPricing[currentRegion] || Object.values(regionalPricing)[0];
+      const currencyData = CURRENCIES[regionData.currency];
+      const month = currentLang === 'zh' ? '月' : 'mo';
+
+      return Object.entries(getPlanCatalog()).map(([value, plan]) => {
+        const localCost = Math.round(regionData[value] * (1 + (regionData.taxRate || 0) / 100) * 100) / 100;
+        const price = ['JPY', 'TRY', 'NGN'].includes(regionData.currency)
+          ? `${localCost} ${regionData.currency}`
+          : `${currencyData.symbol}${localCost}`;
+        return {
+          value,
+          label: `${text[plan.nameKey]} (${price}/${month})`
+        };
+      });
+    }
+
+    function getAvailableDates() {
+      return availableActivityDates;
+    }
+
+    function updateMeta() {
+      const text = i18n[currentLang];
+      const summary = getViewSummary();
+      const first = summary.firstEventAt || (rawEvents[0] ? new Date(rawEvents[0][0]).toISOString() : null);
+      const last = summary.lastEventAt || (rawEvents.at(-1) ? new Date(rawEvents.at(-1)[0]).toISOString() : null);
+
+      const generatedText = `${text.generated}: ${formatDateTime(reportData?.generatedAt)}`;
+      const rangeText = `${text.range}: ${first ? formatDateTime(first) : '--'} - ${last ? formatDateTime(last) : '--'}`;
+      const eventText = `${text.events}: ${formatPlainNumber(summary.eventCount || rawEvents.length)}`;
+      setNodeText('generatedAt', generatedText);
+      setNodeText('dateRange', rangeText);
+      setNodeText('eventCount', eventText);
+      setNodeText('mobileGeneratedAt', generatedText);
+      setNodeText('mobileDateRange', rangeText);
+      setNodeText('mobileEventCount', eventText);
+      updateSourceOverview();
+    }
+
+    function getSourceName(sourceType) {
+      if (sourceType === 'combined') return 'Combined';
+      if (sourceType === 'claude-code') return 'Claude Code';
+      if (sourceType === 'codex') return 'Codex';
+      return sourceType || 'Codex';
+    }
+
+    function getSourcePathLabel(sourceType) {
+      if (sourceType === 'combined') {
+        const sourceLabels = Object.entries(reportData?.sources || {}).map(([type, source]) => {
+          const status = source.available === false
+            ? (currentLang === 'zh' ? '不可用' : 'unavailable')
+            : (currentLang === 'zh' ? '可用' : 'available');
+          return `${source.label || getSourceName(type)}: ${source.sourceDir || '--'} (${status})`;
+        });
+        return sourceLabels.length ? sourceLabels.join(' · ') : (reportData?.sourceDir || '--');
+      }
+
+      return getSourceData(sourceType)?.sourceDir || reportData?.sourceDir || '--';
+    }
+
+    function isSourceViewAvailable(sourceType) {
+      if (sourceType === 'combined') {
+        return Boolean(reportData);
+      }
+
+      if (!isViewSourceType(sourceType)) {
+        return false;
+      }
+
+      const source = getSourceData(sourceType);
+      return Boolean(source) && source.available !== false;
+    }
+
+    function updateSourceCards(sourceType) {
+      document.querySelectorAll('[data-source-card]').forEach((card) => {
+        const cardSource = card.dataset.sourceCard;
+        const isActive = cardSource === sourceType;
+        const isSupported = isViewSourceType(cardSource);
+        const isAvailable = isSourceViewAvailable(cardSource);
+        const isDisabled = !isSupported || !isAvailable;
+        card.classList.toggle('source-card-active', isActive);
+        card.setAttribute('aria-disabled', String(isDisabled));
+        if ('disabled' in card) {
+          card.disabled = isDisabled;
+        }
+
+        const badge = card.querySelector('strong');
+        if (badge) {
+          if (isActive) {
+            badge.textContent = 'Active';
+          } else if (!isSupported) {
+            badge.textContent = 'Planned';
+          } else {
+            badge.textContent = isAvailable ? 'Available' : 'Unavailable';
+          }
+        }
+      });
+    }
+
+    function setViewSource(sourceType) {
+      if (!isViewSourceType(sourceType) || !isSourceViewAvailable(sourceType) || sourceType === currentSourceView) {
+        return;
+      }
+
+      currentSourceView = sourceType;
+      refreshViewEvents();
+      normalizeCurrentPlan();
+      setGlobalControlOptions();
+      updateDashboard();
+    }
+
+    function initSourceCards() {
+      document.querySelectorAll('[data-source-card]').forEach((card) => {
+        card.addEventListener('click', () => setViewSource(card.dataset.sourceCard));
+      });
+      updateSourceCards(currentSourceView);
+    }
+
+    function setBrowserImportStatus(message, state = 'idle') {
+      const status = $('browserImportStatus');
+      if (!status) return;
+      status.textContent = message;
+      status.dataset.state = state;
+    }
+
+    function browserImportSupported() {
+      return Boolean(browserImport && window.showDirectoryPicker);
+    }
+
+    function getDirectoryPickerId(sourceType) {
+      return sourceType === 'claude-code' ? 'claude-code-projects' : 'codex-sessions';
+    }
+
+    function getDirectoryPickerHint(sourceType) {
+      return sourceType === 'claude-code'
+        ? 'C:\\Users\\<you>\\.claude\\projects'
+        : 'C:\\Users\\<you>\\.codex\\sessions';
+    }
+
+    function applyImportedReportData(nextReportData) {
+      reportData = nextReportData;
+      allEvents = Array.isArray(reportData?.events) ? reportData.events : [];
+      currentSourceView = 'combined';
+      refreshViewEvents();
+      normalizeCurrentPlan();
+      setGlobalControlOptions();
+      if (!chartsInitialized && window.echarts) {
+        initCharts();
+      }
+      updateDashboard();
+    }
+
+    async function importDirectorySource(sourceType) {
+      if (!browserImportSupported()) {
+        setBrowserImportStatus('当前浏览器不支持目录选择。请使用 Chrome / Edge 打开本页，或运行 node analyze.js report --yes。', 'error');
+        return;
+      }
+
+      const sourceName = getSourceName(sourceType);
+      const hint = getDirectoryPickerHint(sourceType);
+      try {
+        const directoryHandle = await window.showDirectoryPicker({
+          id: getDirectoryPickerId(sourceType),
+          mode: 'read'
+        });
+        setBrowserImportStatus(`正在扫描 ${sourceName} 目录：${directoryHandle.name} ...`, 'idle');
+
+        const result = await browserImport.collectEventsFromDirectoryHandle(directoryHandle, sourceType);
+        const nextReportData = browserImport.buildBrowserReportData({
+          existingReportData: reportData || {},
+          importedSource: {
+            sourceType,
+            label: sourceName,
+            sourceDir: `Browser-selected: ${directoryHandle.name}`,
+            events: result.events
+          },
+          generatedAt: new Date()
+        });
+        applyImportedReportData(nextReportData);
+
+        if (result.events.length === 0) {
+          setBrowserImportStatus(`已扫描 ${result.fileCount} 个 .jsonl，但没有识别到 ${sourceName} 用量事件。请确认选择的是 ${hint}。`, 'warning');
+          return;
+        }
+
+        setBrowserImportStatus(`已导入 ${sourceName}: ${formatPlainNumber(result.events.length)} 条事件，扫描 ${formatPlainNumber(result.fileCount)} 个 .jsonl。`, 'success');
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          setBrowserImportStatus('已取消目录选择。', 'idle');
+          return;
+        }
+
+        setBrowserImportStatus(`目录读取失败：${error?.message || error}`, 'error');
+      }
+    }
+
+    function initBrowserImport() {
+      const codexButton = $('chooseCodexDirectory');
+      const claudeButton = $('chooseClaudeDirectory');
+      codexButton?.addEventListener('click', () => importDirectorySource('codex'));
+      claudeButton?.addEventListener('click', () => importDirectorySource('claude-code'));
+
+      if (!browserImportSupported()) {
+        codexButton?.setAttribute('disabled', 'true');
+        claudeButton?.setAttribute('disabled', 'true');
+        setBrowserImportStatus('当前浏览器不支持目录选择。请使用 Chrome / Edge 打开本页，或继续使用 CLI 生成报告。', 'warning');
+      }
+    }
+
+    function updateSourceOverview() {
+      const sourceType = getSourceType();
+      const sourceName = getSourceName(sourceType);
+      const sourceDir = getSourcePathLabel(sourceType);
+      setNodeText('sourceType', sourceName);
+      setNodeText('sourcePath', sourceDir);
+      updateSourceCards(sourceType);
+
+      const latestQuotaEvent = [...rawEvents].reverse().find((event) => event[4] !== null && event[4] !== undefined);
+      if (!latestQuotaEvent) {
+        setNodeText('primaryRemaining', currentLang === 'zh' ? 'Primary: 暂无数据' : 'Primary: unavailable');
+        setNodeText('primaryReset', currentLang === 'zh' ? '重置: --' : 'Reset: --');
+        return;
+      }
+
+      const used = Math.max(0, Math.min(100, Number(latestQuotaEvent[4]) || 0));
+      const remaining = Math.max(0, Math.round((100 - used) * 100) / 100);
+      const reset = latestQuotaEvent[5] ? formatDateTime(new Date(latestQuotaEvent[5] * 1000).toISOString()) : '--';
+      setNodeText('primaryRemaining', `Primary: ${remaining}%`);
+      setNodeText('primaryReset', `${currentLang === 'zh' ? '重置' : 'Reset'}: ${reset}`);
+    }
+
+    function updateMobileChromeLabels() {
+      const text = i18n[currentLang];
+      $('mobileSettingsButton')?.setAttribute('aria-label', text.settings);
+      $('mobileDrawerClose')?.setAttribute('aria-label', text.close);
+      $('mobileDrawerScrim')?.setAttribute('aria-label', text.close);
+    }
+
+    function applyI18n() {
+      const text = i18n[currentLang];
+      document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach((node) => {
+        node.textContent = text[node.dataset.i18n];
+      });
+      updateMobileChromeLabels();
+      updateMeta();
+    }
+
+    function openMobileSettings() {
+      const drawer = $('mobileSettingsDrawer');
+      if (!drawer) return;
+      closeBitSelects();
+      drawer.dataset.open = 'true';
+      drawer.setAttribute('aria-hidden', 'false');
+      document.body.dataset.drawerOpen = 'true';
+      $('mobileSettingsButton')?.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeMobileSettings() {
+      const drawer = $('mobileSettingsDrawer');
+      if (!drawer) return;
+      closeBitSelects();
+      drawer.dataset.open = 'false';
+      drawer.setAttribute('aria-hidden', 'true');
+      delete document.body.dataset.drawerOpen;
+      $('mobileSettingsButton')?.setAttribute('aria-expanded', 'false');
+    }
+
+    function initMobileSettings() {
+      $('mobileSettingsButton')?.addEventListener('click', openMobileSettings);
+      $('mobileDrawerClose')?.addEventListener('click', closeMobileSettings);
+      $('mobileDrawerScrim')?.addEventListener('click', closeMobileSettings);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeMobileSettings();
+        }
+      });
+    }
+
+    function initControls() {
+      setGlobalControlOptions();
+      setActivityDateOptions();
+      initSourceCards();
+
+      bindMirroredSelects(globalControlGroups.region, (event) => {
+        currentRegion = event.target.value;
+        setGlobalControlOptions();
+        updateDashboard();
+      });
+
+      bindMirroredSelects(globalControlGroups.platform, (event) => {
+        currentPlatform = event.target.value;
+        setGlobalControlOptions();
+        updateDashboard();
+      });
+
+      bindMirroredSelects(globalControlGroups.plan, (event) => {
+        currentPlan = event.target.value;
+        setGlobalControlOptions();
+        updateDashboard();
+      });
+
+      bindMirroredSelects(globalControlGroups.currency, (event) => {
+        currentCurrency = event.target.value;
+        setGlobalControlOptions();
+        updateDashboard();
+      });
+
+      bindMirroredSelects(globalControlGroups.lang, (event) => {
+        currentLang = event.target.value;
+        if (currentLang === 'zh') {
+          currentCurrency = 'CNY';
+        } else {
+          currentCurrency = 'USD';
+        }
+        applyI18n();
+        setGlobalControlOptions();
+        updateDashboard();
+      });
+
+      $('radarDateSelect').addEventListener('change', (event) => {
+        currentRadarDate = event.target.value;
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('compareDateSelect').addEventListener('change', (event) => {
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, event.target.value);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('prevActivityDay').addEventListener('click', () => {
+        const dates = getAvailableDates();
+        currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, -1);
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      $('nextActivityDay').addEventListener('click', () => {
+        const dates = getAvailableDates();
+        currentRadarDate = activity.getAdjacentDate(dates, currentRadarDate, 1);
+        currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+        setActivityDateOptions();
+        updateDashboard();
+      });
+
+      initMobileSettings();
+      initBrowserImport();
+    }
+
+    function initDynamicOptions() {
+      normalizeCurrentPlan();
+      setMirroredOptions(globalControlGroups.plan, getPlanOptions(), currentPlan);
+      setMirroredOptions(globalControlGroups.currency, Object.entries(CURRENCIES).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentCurrency);
+      setMirroredOptions(globalControlGroups.lang, Object.entries(LANGS).map(([value, data]) => ({
+        value,
+        label: data.label[currentLang]
+      })), currentLang);
+      setActivityDateOptions();
+    }
+
+    function setActivityDateOptions() {
+      const dates = getAvailableDates();
+      currentCompareDate = activity.normalizeCompareDate(currentRadarDate, currentCompareDate);
+
+      setOptions($('radarDateSelect'), [{ value: 'all', label: i18n[currentLang].allTime }].concat(
+        dates.map((date) => ({ value: date, label: date }))
+      ), currentRadarDate);
+
+      setOptions($('compareDateSelect'), [{ value: 'none', label: i18n[currentLang].noCompare }].concat(
+        dates.map((date) => ({ value: date, label: date }))
+      ), currentCompareDate);
+
+      const currentIndex = dates.indexOf(currentRadarDate);
+      const isAllTime = currentRadarDate === 'all';
+      $('prevActivityDay').disabled = isAllTime || currentIndex <= 0;
+      $('nextActivityDay').disabled = isAllTime || currentIndex === -1 || currentIndex >= dates.length - 1;
+      $('compareDateSelect').disabled = isAllTime;
+
+      $('prevActivityDay').setAttribute('aria-label', currentLang === 'zh' ? '上一天' : 'Previous day');
+      $('nextActivityDay').setAttribute('aria-label', currentLang === 'zh' ? '下一天' : 'Next day');
+      $('prevActivityDay').title = currentLang === 'zh' ? '上一天' : 'Previous day';
+      $('nextActivityDay').title = currentLang === 'zh' ? '下一天' : 'Next day';
+    }
+
+    function showEmptyState(message) {
+      $('emptyState').hidden = false;
+      $('emptyStateText').textContent = message;
+      document.querySelectorAll('[data-chart]').forEach((node) => {
+        node.setAttribute('aria-hidden', 'true');
+      });
+    }
+
+    function hideEmptyState() {
+      $('emptyState').hidden = true;
+      document.querySelectorAll('[data-chart]').forEach((node) => {
+        node.removeAttribute('aria-hidden');
+      });
+    }
+
+    function calculateDashboardState() {
+      const totals = { input: 0, output: 0, costUsd: 0 };
+      const dailyData = {};
+      const hourlyTokens = activity.buildHourlyTokens(rawEvents, currentRadarDate);
+      const compareHourlyTokens = currentCompareDate === 'none'
+        ? null
+        : activity.buildHourlyTokens(rawEvents, currentCompareDate);
+      const primaryWindows = {};
+
+      for (const event of rawEvents) {
+        const [time, inputTokens, outputTokens, costUsd, primaryPercent, primaryReset] = event;
+        totals.input += inputTokens || 0;
+        totals.output += outputTokens || 0;
+        totals.costUsd += costUsd || 0;
+
+        const date = formatDateKey(time);
+        dailyData[date] ||= { input: 0, output: 0, costUsd: 0 };
+        dailyData[date].input += inputTokens || 0;
+        dailyData[date].output += outputTokens || 0;
+        dailyData[date].costUsd += costUsd || 0;
+
+        if (primaryReset && primaryPercent !== null) {
+          primaryWindows[primaryReset] ||= { costUsd: 0, minPercent: 100, maxPercent: 0 };
+          primaryWindows[primaryReset].costUsd += costUsd || 0;
+          primaryWindows[primaryReset].minPercent = Math.min(primaryWindows[primaryReset].minPercent, primaryPercent || 0);
+          primaryWindows[primaryReset].maxPercent = Math.max(primaryWindows[primaryReset].maxPercent, primaryPercent || 0);
+        }
+      }
+
+      return { totals, dailyData, hourlyTokens, compareHourlyTokens, primaryWindows };
+    }
+
+    function getLimitStats(primaryWindows) {
+      const estimates = [];
+      let hits = 0;
+
+      for (const windowData of Object.values(primaryWindows)) {
+        const delta = windowData.maxPercent - windowData.minPercent;
+        if (delta > 0 && windowData.costUsd > 0) {
+          const estimate = windowData.costUsd / (delta / 100);
+          if (estimate > 0 && estimate < 2000) {
+            estimates.push(estimate);
+          }
+        }
+        if (windowData.maxPercent >= 99) {
+          hits += 1;
+        }
+      }
+
+      return {
+        avgLimitUsd: estimates.length
+          ? estimates.reduce((sum, value) => sum + value, 0) / estimates.length
+          : 0,
+        hits
+      };
+    }
+
+    function getSavingsSeries(dates, dailyData, subCostUsd, daysActive) {
+      let runningCost = 0;
+      const dailySubCost = subCostUsd / daysActive;
+
+      return dates.map((date) => {
+        runningCost += dailyData[date].costUsd - dailySubCost;
+        return Math.max(0, runningCost) * CURRENCIES[currentCurrency].rate;
+      });
+    }
+
+    function getCostTrendSeries(dates, dailyData, currency) {
+      return dates.map((date) => Math.max(0, dailyData[date].costUsd || 0) * currency.rate);
+    }
+
+    function getScatterSeries() {
+      const buckets = {};
+      const windowMs = 5 * 60 * 1000;
+
+      for (const event of rawEvents) {
+        const [time, , , , primaryPercent] = event;
+        if (primaryPercent === null) continue;
+        const bucketId = Math.floor(time / windowMs);
+        if (!buckets[bucketId] || primaryPercent > buckets[bucketId].percent) {
+          buckets[bucketId] = { time, percent: primaryPercent };
+        }
+      }
+
+      const normal = [];
+      const peak = [];
+      Object.values(buckets)
+        .sort((a, b) => a.time - b.time)
+        .forEach((point) => {
+          if (point.percent > 95) {
+            peak.push([point.time, point.percent]);
+          } else {
+            normal.push([point.time, point.percent]);
+          }
+        });
+
+      return { normal, peak };
+    }
+
+    function commonChartStyle() {
+      return {
+        backgroundColor: 'transparent',
+        textStyle: { fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' },
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.94)',
+          borderColor: 'rgba(148, 163, 184, 0.24)',
+          borderRadius: 8,
+          padding: 12,
+          textStyle: { color: '#f8fafc' }
+        }
+      };
+    }
+
+    function getRadarLayout() {
+      const chartWidth = $('radarChart')?.clientWidth || window.innerWidth;
+      const compact = chartWidth < 430 || window.innerWidth < 560;
+
+      if (compact) {
+        return {
+          legend: {
+            bottom: 0,
+            left: 'center',
+            itemWidth: 14,
+            itemHeight: 8,
+            itemGap: 10
+          },
+          polar: {
+            center: ['50%', '47%'],
+            radius: ['16%', '64%']
+          },
+          angleAxisLabel: {
+            color: '#94a3b8',
+            fontSize: 11,
+            margin: 5
+          }
+        };
+      }
+
+      return {
+        legend: {
+          top: 0,
+          right: 0
+        },
+        polar: {
+          radius: ['18%', '82%']
+        },
+        angleAxisLabel: {
+          color: '#94a3b8'
+        }
+      };
+    }
+
+    function initCharts() {
+      if (chartsInitialized || !window.echarts) return;
+      chartsInitialized = true;
+      charts.bar = echarts.init($('barChart'));
+      charts.area = echarts.init($('areaChart'));
+      charts.radar = echarts.init($('radarChart'));
+      charts.scatter = echarts.init($('scatterChart'));
+
+      window.addEventListener('resize', () => {
+        Object.values(charts).forEach((chart) => chart.resize());
+        window.clearTimeout(chartResizeTimer);
+        chartResizeTimer = window.setTimeout(() => {
+          Object.values(charts).forEach((chart) => chart.resize());
+          updateDashboard();
+        }, 120);
+      });
+    }
+
+    function updateSourceSpecificMetricLabels() {
+      const text = i18n[currentLang];
+      const claudeCode = isClaudeCodeSource();
+      setDataI18nText('limitAvg', claudeCode ? text.apiCost : text.limitAvg);
+      setDataI18nText('limitNote', claudeCode ? text.apiCostNote : text.limitNote);
+      setDataI18nText('hits', claudeCode ? text.avgDailyCost : text.hits);
+      setDataI18nText('hitsNote', claudeCode ? text.avgDailyCostNote : text.hitsNote);
+      setDataI18nText('scatterTitle', claudeCode ? text.costTrendTitle : text.scatterTitle);
+      setDataI18nText('scatterCaption', claudeCode ? text.costTrendCaption : text.scatterCaption);
+    }
+
+    function updateMetrics(state) {
+      const currency = CURRENCIES[currentCurrency];
+      const summary = getViewSummary();
+      const minTime = rawEvents[0][0];
+      const maxTime = rawEvents[rawEvents.length - 1][0];
+      const daysActive = Math.max(1, (maxTime - minTime) / (1000 * 60 * 60 * 24));
+      const monthsActive = Math.max(1, daysActive / 30);
+      const subCostUsd = getPlanCostUSD(currentPlan) * monthsActive;
+      const savings = Math.max(0, state.totals.costUsd - subCostUsd) * currency.rate;
+      const limitStats = getLimitStats(state.primaryWindows);
+      const claudeCode = isClaudeCodeSource();
+      const quotaSignalsAvailable = hasQuotaSignals();
+      const avgDailyCost = (state.totals.costUsd / daysActive) * currency.rate;
+
+      $('currencySymbol').textContent = currency.symbol;
+      $('savingsVal').textContent = formatCurrencyValue(savings);
+      $('tokensVal').textContent = formatCompactNumber(summary.totalTokens || state.totals.input + state.totals.output);
+      $('tokenSplit').textContent = `${i18n[currentLang].inputShort} ${formatCompactNumber(summary.inputTokens || state.totals.input)} / ${i18n[currentLang].outputShort} ${formatCompactNumber(summary.outputTokens || state.totals.output)}`;
+      $('limitSymbol').textContent = (claudeCode || quotaSignalsAvailable) ? currency.symbol : '';
+      $('limitVal').textContent = claudeCode
+        ? formatCurrencyValue(state.totals.costUsd * currency.rate)
+        : (quotaSignalsAvailable ? formatCurrencyValue(limitStats.avgLimitUsd * currency.rate) : '--');
+      $('hitsSymbol').textContent = claudeCode ? currency.symbol : '';
+      $('hitsVal').textContent = claudeCode
+        ? formatCurrencyValue(avgDailyCost)
+        : (quotaSignalsAvailable ? formatPlainNumber(limitStats.hits) : '--');
+      $('hitsUnit').textContent = claudeCode ? i18n[currentLang].perDay : i18n[currentLang].times;
+      updateSourceSpecificMetricLabels();
+
+      return { daysActive, subCostUsd };
+    }
+
+    function updateCostTrendChart({ dates, dailyData, currency, style, text }) {
+      const costSeries = getCostTrendSeries(dates, dailyData, currency);
+      $('scatterChart')?.setAttribute('aria-label', text.costTrendTitle);
+
+      charts.scatter.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          valueFormatter: (value) => `${currency.symbol}${formatCurrencyValue(value)}`
+        },
+        grid: { top: 28, right: 24, bottom: 40, left: 72 },
+        xAxis: { type: 'category', boundaryGap: false, data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => `${currency.symbol}${formatCompactNumber(value)}` }
+        },
+        series: [{
+          name: text.apiCost,
+          type: 'line',
+          smooth: true,
+          symbolSize: 5,
+          lineStyle: { width: 3, color: '#fb7185' },
+          itemStyle: { color: '#fb7185' },
+          areaStyle: { color: 'rgba(251, 113, 133, 0.12)' },
+          data: costSeries
+        }]
+      }, true);
+    }
+
+    function updateCharts(state, finance) {
+      const text = i18n[currentLang];
+      const dates = Object.keys(state.dailyData).sort();
+      const inputSeries = dates.map((date) => state.dailyData[date].input);
+      const outputSeries = dates.map((date) => state.dailyData[date].output);
+      const savingsSeries = getSavingsSeries(dates, state.dailyData, finance.subCostUsd, finance.daysActive);
+      const scatterSeries = getScatterSeries();
+      const currency = CURRENCIES[currentCurrency];
+      const style = commonChartStyle();
+
+      charts.bar.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          valueFormatter: (value) => formatPlainNumber(value)
+        },
+        legend: { data: [text.input, text.output], textStyle: { color: '#94a3b8' }, top: 0, right: 0 },
+        grid: { top: 36, right: 16, bottom: 24, left: 58 },
+        xAxis: { type: 'category', data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => formatCompactNumber(value) }
+        },
+        series: [
+          { name: text.input, type: 'bar', stack: 'tokens', itemStyle: { color: '#818cf8', borderRadius: [0, 0, 4, 4] }, data: inputSeries },
+          { name: text.output, type: 'bar', stack: 'tokens', itemStyle: { color: '#c084fc', borderRadius: [4, 4, 0, 0] }, data: outputSeries }
+        ]
+      });
+
+      charts.area.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          valueFormatter: (value) => `${currency.symbol}${formatCurrencyValue(value)}`
+        },
+        grid: { top: 24, right: 18, bottom: 24, left: 72 },
+        xAxis: { type: 'category', boundaryGap: false, data: dates, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: (value) => `${currency.symbol}${formatCompactNumber(value)}` }
+        },
+        series: [{
+          name: text.netSavings,
+          type: 'line',
+          smooth: true,
+          symbol: 'none',
+          lineStyle: { width: 3, color: '#34d399' },
+          areaStyle: { color: 'rgba(52, 211, 153, 0.14)' },
+          data: savingsSeries
+        }]
+      });
+
+      const primaryActivityName = currentRadarDate === 'all' ? text.allTime : currentRadarDate;
+      const compareActivityName = currentCompareDate === 'none' ? null : currentCompareDate;
+      const radarLayout = getRadarLayout();
+      const radarSeries = [];
+      if (state.compareHourlyTokens) {
+        radarSeries.push({
+          name: compareActivityName,
+          type: 'bar',
+          data: state.compareHourlyTokens,
+          coordinateSystem: 'polar',
+          barGap: '-100%',
+          z: 1,
+          itemStyle: { color: 'rgba(192, 132, 252, 0.45)', borderRadius: 4 }
+        });
+      }
+      radarSeries.push({
+        name: primaryActivityName,
+        type: 'bar',
+        data: state.hourlyTokens,
+        coordinateSystem: 'polar',
+        barGap: state.compareHourlyTokens ? '-100%' : '30%',
+        z: 2,
+        itemStyle: { color: '#67e8f9', borderRadius: 4 }
+      });
+
+      charts.radar.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          trigger: 'axis',
+          formatter: (params) => {
+            const items = Array.isArray(params) ? params : [params];
+            const hour = items[0]?.axisValueLabel || items[0]?.name || '';
+            return [hour].concat(items.map((item) => {
+              return `${item.marker}${item.seriesName}: <b>${formatCompactNumber(item.value)}</b>`;
+            })).join('<br>');
+          }
+        },
+        legend: {
+          data: radarSeries.map((series) => series.name),
+          textStyle: { color: '#94a3b8' },
+          ...radarLayout.legend
+        },
+        polar: radarLayout.polar,
+        angleAxis: {
+          type: 'category',
+          data: Array.from({ length: 24 }, (_, index) => currentLang === 'zh' ? `${index}时` : `${index}h`),
+          startAngle: 90,
+          axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.22)' } },
+          axisLabel: radarLayout.angleAxisLabel
+        },
+        radiusAxis: {
+          max: 'dataMax',
+          axisLine: { show: false },
+          axisLabel: { show: false },
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)' } }
+        },
+        series: radarSeries
+      }, true);
+
+      if (isClaudeCodeSource()) {
+        updateCostTrendChart({ dates, dailyData: state.dailyData, currency, style, text });
+        return;
+      }
+
+      $('scatterChart')?.setAttribute('aria-label', text.scatterTitle);
+      charts.scatter.setOption({
+        ...style,
+        tooltip: {
+          ...style.tooltip,
+          formatter: (params) => {
+            const item = Array.isArray(params) ? params[0] : params;
+            if (!item || !item.value) return '';
+            const date = new Date(item.value[0]);
+            return `${formatDateTime(date)}<br>${text.used}: <b>${item.value[1]}%</b>`;
+          }
+        },
+        legend: { data: [text.normal, text.peakLimit], textStyle: { color: '#94a3b8' }, top: 0, right: 0 },
+        grid: { top: 40, right: 50, bottom: 66, left: 60 },
+        dataZoom: [
+          { type: 'inside', xAxisIndex: 0, filterMode: 'filter' },
+          {
+            type: 'slider',
+            xAxisIndex: 0,
+            filterMode: 'filter',
+            height: 20,
+            bottom: 12,
+            left: 74,
+            right: 74,
+            textStyle: { color: '#94a3b8' },
+            fillerColor: 'rgba(103, 232, 249, 0.18)',
+            borderColor: 'rgba(148, 163, 184, 0.18)'
+          }
+        ],
+        xAxis: { type: 'time', splitLine: { show: false }, axisLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+        yAxis: {
+          type: 'value',
+          max: 100,
+          splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.12)', type: 'dashed' } },
+          axisLabel: { color: '#94a3b8', formatter: '{value}%' }
+        },
+        series: [
+          { name: text.normal, type: 'scatter', symbolSize: 6, itemStyle: { color: '#818cf8', opacity: 0.78 }, data: scatterSeries.normal },
+          { name: text.peakLimit, type: 'effectScatter', symbolSize: 10, itemStyle: { color: '#fb7185' }, rippleEffect: { period: 4, scale: 2.2, brushType: 'stroke' }, data: scatterSeries.peak }
+        ]
+      });
+    }
+
+    function updateDashboard() {
+      updateMeta();
+      if (!rawEvents.length) {
+        showEmptyState(i18n[currentLang].emptyData);
+        return;
+      }
+      if (!window.echarts) {
+        showEmptyState(i18n[currentLang].missingCharts);
+        return;
+      }
+      hideEmptyState();
+      const state = calculateDashboardState();
+      const finance = updateMetrics(state);
+      updateCharts(state, finance);
+    }
+
+    function initCloudFeatures() {
+      // 1. Hook updateDashboard to keep track of currentLocalReportData
+      const originalUpdateDashboard = updateDashboard;
+      let currentLocalReportData = null;
+      
+      updateDashboard = function() {
+        originalUpdateDashboard();
+        currentLocalReportData = reportData;
+        updateUploadButtonState();
+      };
+      
+      function updateUploadButtonState() {
+        const uploadBtn = $('uploadCurrentReport');
+        if (uploadBtn) {
+          if (currentLocalReportData && currentLocalReportData.events && currentLocalReportData.events.length > 0) {
+            uploadBtn.removeAttribute('disabled');
+            uploadBtn.style.opacity = '1';
+          } else {
+            uploadBtn.setAttribute('disabled', 'true');
+            uploadBtn.style.opacity = '0.5';
+          }
+        }
+      }
+
+      // 2. Authentication UI & actions
+      let token = localStorage.getItem("cloud_auth_token");
+      let email = localStorage.getItem("cloud_auth_email");
+      
+      function updateAuthUI() {
+        if (token) {
+          $('cloudAuthView').style.display = 'none';
+          $('cloudDashboardView').style.display = 'flex';
+          $('loggedInUserEmail').textContent = email;
+          loadCloudReports();
+        } else {
+          $('cloudAuthView').style.display = 'flex';
+          $('cloudDashboardView').style.display = 'none';
+          $('cloudReportsList').innerHTML = '';
+          $('noCloudReportsMessage').style.display = 'block';
+        }
+      }
+      
+      $('submitLogin')?.addEventListener('click', async () => {
+        const emailInput = $('authEmail').value.trim();
+        const passwordInput = $('authPassword').value.trim();
+        if (!emailInput || !passwordInput) {
+          showAuthMessage('请输入邮箱和密码！');
+          return;
+        }
+        
+        showAuthMessage('正在登录...', 'info');
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: emailInput, password: passwordInput })
+          });
+          const data = await res.json();
+          if (data.success) {
+            token = data.token;
+            email = data.email;
+            localStorage.setItem("cloud_auth_token", token);
+            localStorage.setItem("cloud_auth_email", email);
+            showAuthMessage('');
+            updateAuthUI();
+          } else {
+            showAuthMessage(data.error || '登录失败，请检查邮箱或密码！');
+          }
+        } catch (e) {
+          showAuthMessage('网络请求错误，请稍后重试！');
+        }
+      });
+
+      $('submitRegister')?.addEventListener('click', async () => {
+        const emailInput = $('authEmail').value.trim();
+        const passwordInput = $('authPassword').value.trim();
+        if (!emailInput || !passwordInput) {
+          showAuthMessage('请输入邮箱和密码！');
+          return;
+        }
+        if (passwordInput.length < 6) {
+          showAuthMessage('密码长度不能少于 6 位！');
+          return;
+        }
+        
+        showAuthMessage('正在注册...', 'info');
+        try {
+          const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: emailInput, password: passwordInput })
+          });
+          const data = await res.json();
+          if (data.success) {
+            showAuthMessage('注册成功！请点击登录按钮进行登录。', 'success');
+          } else {
+            showAuthMessage(data.error || '注册失败！');
+          }
+        } catch (e) {
+          showAuthMessage('网络请求错误，请稍后重试！');
+        }
+      });
+      
+      $('cloudLogout')?.addEventListener('click', () => {
+        token = null;
+        email = null;
+        localStorage.removeItem("cloud_auth_token");
+        localStorage.removeItem("cloud_auth_email");
+        updateAuthUI();
+      });
+      
+      function showAuthMessage(msg, type = 'error') {
+        const msgNode = $('authMessage');
+        if (!msgNode) return;
+        msgNode.textContent = msg;
+        if (type === 'success') {
+          msgNode.style.color = 'var(--good)';
+        } else if (type === 'info') {
+          msgNode.style.color = 'var(--primary)';
+        } else {
+          msgNode.style.color = 'var(--warn)';
+        }
+      }
+
+      // 3. Cloud Reports Operations
+      async function loadCloudReports() {
+        const listNode = $('cloudReportsList');
+        const emptyNode = $('noCloudReportsMessage');
+        if (!listNode) return;
+        
+        listNode.innerHTML = '<tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--muted);">正在加载云端报告...</td></tr>';
+        emptyNode.style.display = 'none';
+        
+        try {
+          const res = await fetch('/api/reports', {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          const data = await res.json();
+          if (data.success) {
+            const reports = data.reports || [];
+            if (reports.length === 0) {
+              listNode.innerHTML = '';
+              emptyNode.style.display = 'block';
+            } else {
+              listNode.innerHTML = reports.map(r => `
+                <tr style="border-bottom: 1px solid var(--border); transition: background 120ms ease;" class="report-row-hover">
+                  <td style="padding: 10px 8px;"><input type="checkbox" class="report-checkbox" data-id="${r.id}"></td>
+                  <td style="padding: 10px 8px; font-weight: 700; color: var(--text);">${escapeHtml(r.name)}</td>
+                  <td style="padding: 10px 8px;">${formatPlainNumber(r.event_count)}</td>
+                  <td style="padding: 10px 8px;">${formatCompactNumber(r.token_count)}</td>
+                  <td style="padding: 10px 8px; color: var(--muted);">${new Date(r.created_at).toLocaleString()}</td>
+                  <td style="padding: 10px 8px; text-align: right;">
+                    <button type="button" class="delete-report-btn" data-id="${r.id}" style="background: transparent; border: 0; color: var(--warn); cursor: pointer; font-size: 12px; padding: 4px 8px; border-radius: 4px; transition: background 120ms ease;">删除</button>
+                  </td>
+                </tr>
+              `).join('');
+              
+              // Bind row actions
+              listNode.querySelectorAll('.delete-report-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                  const rId = e.target.dataset.id;
+                  if (confirm('确认要在云端删除此报告吗？(此操作不可逆)')) {
+                    try {
+                      const delRes = await fetch(`/api/reports?id=${rId}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                      });
+                      const delData = await delRes.json();
+                      if (delData.success) {
+                        loadCloudReports();
+                      } else {
+                        alert('删除失败: ' + (delData.error || '未知错误'));
+                      }
+                    } catch (e) {
+                      alert('网络错误，请稍后再试！');
+                    }
+                  }
+                });
+              });
+              
+              // Bind checkboxes change to show/hide mergeControls
+              listNode.querySelectorAll('.report-checkbox').forEach(cb => {
+                cb.addEventListener('change', updateMergeShareControls);
+              });
+            }
+          } else {
+            listNode.innerHTML = `<tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--warn);">加载失败: ${data.error || '未授权'}</td></tr>`;
+          }
+        } catch (e) {
+          listNode.innerHTML = '<tr><td colspan="6" style="padding: 16px; text-align: center; color: var(--warn);">网络请求失败！</td></tr>';
+        }
+      }
+      
+      $('refreshCloudReports')?.addEventListener('click', loadCloudReports);
+      
+      $('uploadCurrentReport')?.addEventListener('click', async () => {
+        if (!currentLocalReportData || !currentLocalReportData.events || currentLocalReportData.events.length === 0) {
+          alert('当前本地没有可上传的报告数据！请先选择本地目录读取日志。');
+          return;
+        }
+        
+        const defaultName = `本地报告_${new Date().toLocaleDateString().replace(/\//g, '-')}`;
+        const name = prompt('请输入上传的报告名称：', defaultName);
+        if (name === null) return; // cancelled
+        const finalName = name.trim() || defaultName;
+        
+        const uploadBtn = $('uploadCurrentReport');
+        uploadBtn.setAttribute('disabled', 'true');
+        const originalText = uploadBtn.querySelector('span').textContent;
+        uploadBtn.querySelector('span').textContent = '正在上传...';
+        
+        try {
+          const res = await fetch('/api/reports', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ name: finalName, reportData: currentLocalReportData })
+          });
+          const data = await res.json();
+          if (data.success) {
+            alert('报告上传成功！');
+            loadCloudReports();
+          } else {
+            alert('上传失败: ' + (data.error || '未知错误'));
+          }
+        } catch (e) {
+          alert('网络错误，上传失败！');
+        } finally {
+          uploadBtn.removeAttribute('disabled');
+          uploadBtn.querySelector('span').textContent = originalText;
+        }
+      });
+      
+      $('selectAllReports')?.addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        $('cloudReportsList').querySelectorAll('.report-checkbox').forEach(cb => {
+          cb.checked = checked;
+        });
+        updateMergeShareControls();
+      });
+      
+      function updateMergeShareControls() {
+        const checkedBoxes = $('cloudReportsList').querySelectorAll('.report-checkbox:checked');
+        const controls = $('mergeShareControls');
+        if (checkedBoxes.length > 0) {
+          controls.style.display = 'flex';
+        } else {
+          controls.style.display = 'none';
+          $('shareResultContainer').style.display = 'none';
+        }
+      }
+
+      // 3.5 Merge & Preview selected reports locally
+      $('previewMergedReports')?.addEventListener('click', async () => {
+        const checkedBoxes = $('cloudReportsList').querySelectorAll('.report-checkbox:checked');
+        const reportIds = Array.from(checkedBoxes).map(cb => cb.dataset.id);
+        const nameInput = $('shareName').value.trim();
+        const mergeName = nameInput || `合并预览 (${reportIds.length}份报告)`;
+
+        if (reportIds.length === 0) {
+          alert('请至少勾选一份报告！');
+          return;
+        }
+
+        showEmptyState('正在从云端加载选中的报告以进行合并...', 'info');
+        toggleConsole(false); // Hide the Cloud Console and show main dashboard
+        $('browserImportPanel').style.display = 'none';
+
+        try {
+          const reports = [];
+          for (const id of reportIds) {
+            const res = await fetch(`/api/reports?id=${id}`, {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const resData = await res.json();
+            if (resData.success && resData.data) {
+              reports.push({
+                id,
+                data: resData.data
+              });
+            } else {
+              throw new Error(resData.error || `无法加载报告 ID: ${id}`);
+            }
+          }
+
+          // Backup local report data
+          if (!window.originalLocalReportData) {
+            window.originalLocalReportData = {
+              reportData,
+              rawEvents
+            };
+          }
+
+          // Merge reports data client-side
+          const combinedSources = {
+            codex: { label: 'Codex', events: [], available: false },
+            'claude-code': { label: 'Claude Code', events: [], available: false }
+          };
+
+          for (const r of reports) {
+            const rData = r.data;
+            if (rData.sources?.codex?.events?.length) {
+              combinedSources.codex.events.push(...rData.sources.codex.events);
+              combinedSources.codex.available = true;
+            }
+            if (rData.sources?.['claude-code']?.events?.length) {
+              combinedSources['claude-code'].events.push(...rData.sources['claude-code'].events);
+              combinedSources['claude-code'].available = true;
+            }
+          }
+
+          // Rebuild using the import library
+          reportData = AgentUsageBrowserImport.buildMultiSourceReportData({
+            sources: combinedSources,
+            generatedAt: new Date()
+          });
+          rawEvents = reportData.events;
+
+          // Set shared banner state for preview mode
+          $('sharedViewBanner').style.display = 'flex';
+          $('sharedReportTitle').textContent = mergeName;
+          
+          const kicker = $('sharedViewBanner').querySelector('.panel-kicker');
+          if (kicker) kicker.textContent = 'Merged Preview / 本地合并预览';
+          const sub = $('sharedViewBanner').querySelector('.subtitle');
+          if (sub) sub.textContent = '这是您选择的多份报告在本地合并后的临时预览视图（只读）。';
+
+          // Force redraw charts and stats
+          hideEmptyState();
+          initCharts();
+          updateDashboard();
+        } catch (e) {
+          alert('合并加载失败: ' + e.message);
+          // Restore normal state
+          window.location.hash = ''; 
+          $('sharedViewBanner').style.display = 'none';
+          $('browserImportPanel').style.display = 'grid';
+          if (window.originalLocalReportData) {
+            reportData = window.originalLocalReportData.reportData;
+            rawEvents = window.originalLocalReportData.rawEvents;
+            window.originalLocalReportData = null;
+          }
+          hideEmptyState();
+          if (rawEvents.length === 0) {
+            showEmptyState(i18n[currentLang].emptyData);
+          } else {
+            updateDashboard();
+          }
+        }
+      });
+
+      // 4. Create Sharing Link
+      $('createShareLink')?.addEventListener('click', async () => {
+        const checkedBoxes = $('cloudReportsList').querySelectorAll('.report-checkbox:checked');
+        const reportIds = Array.from(checkedBoxes).map(cb => cb.dataset.id);
+        const nameInput = $('shareName').value.trim();
+        
+        const defaultShareName = reportIds.length === 1 
+          ? '分享的单个报告'
+          : `合并报告 (${reportIds.length}份报告合并)`;
+        
+        const shareName = nameInput || defaultShareName;
+        
+        const createBtn = $('createShareLink');
+        createBtn.setAttribute('disabled', 'true');
+        const originalText = createBtn.querySelector('span').textContent;
+        createBtn.querySelector('span').textContent = '正在生成...';
+        
+        try {
+          const res = await fetch('/api/shares', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ name: shareName, reportIds })
+          });
+          const data = await res.json();
+          if (data.success) {
+            const shareUrl = window.location.origin + window.location.pathname + '#/share/' + data.shareId;
+            $('shareUrlInput').value = shareUrl;
+            $('shareResultContainer').style.display = 'flex';
+          } else {
+            alert('生成失败: ' + (data.error || '未知错误'));
+          }
+        } catch (e) {
+          alert('网络错误，生成失败！');
+        } finally {
+          createBtn.removeAttribute('disabled');
+          createBtn.querySelector('span').textContent = originalText;
+        }
+      });
+      
+      $('copyShareUrl')?.addEventListener('click', () => {
+        const input = $('shareUrlInput');
+        input.select();
+        try {
+          document.execCommand('copy');
+          alert('共享链接已复制到剪贴板！');
+        } catch (e) {
+          alert('复制失败，请手动选择并复制链接。');
+        }
+      });
+
+      // 5. Toggle Panels
+      function toggleConsole(show) {
+        if (show) {
+          $('browserImportPanel').style.display = 'none';
+          $('cloudConsolePanel').style.display = 'flex';
+          updateAuthUI();
+        } else {
+          $('browserImportPanel').style.display = 'grid';
+          $('cloudConsolePanel').style.display = 'none';
+        }
+      }
+      
+      $('toggleCloudConsole')?.addEventListener('click', () => {
+        const isConsoleOpen = $('cloudConsolePanel').style.display === 'flex';
+        toggleConsole(!isConsoleOpen);
+      });
+      
+      $('closeCloudConsole')?.addEventListener('click', () => {
+        toggleConsole(false);
+      });
+
+      // 6. Routing and public shared view
+      async function loadSharedView(shareId) {
+        showEmptyState('正在加载共享的云端数据...', 'info');
+        $('sharedViewBanner').style.display = 'none';
+        $('browserImportPanel').style.display = 'none';
+        $('cloudConsolePanel').style.display = 'none';
+        
+        try {
+          const res = await fetch(`/api/shares?id=${shareId}`);
+          const data = await res.json();
+          if (data.success && data.reports && data.reports.length > 0) {
+            // Backup local report data
+            if (!window.originalLocalReportData) {
+              window.originalLocalReportData = {
+                reportData,
+                rawEvents
+              };
+            }
+            
+            // Merge reports data client-side
+            const combinedSources = {
+              codex: { label: 'Codex', events: [], available: false },
+              'claude-code': { label: 'Claude Code', events: [], available: false }
+            };
+            
+            for (const r of data.reports) {
+              const rData = r.data;
+              if (rData.sources?.codex?.events?.length) {
+                combinedSources.codex.events.push(...rData.sources.codex.events);
+                combinedSources.codex.available = true;
+              }
+              if (rData.sources?.['claude-code']?.events?.length) {
+                combinedSources['claude-code'].events.push(...rData.sources['claude-code'].events);
+                combinedSources['claude-code'].available = true;
+              }
+            }
+            
+            // Rebuild using the import library
+            reportData = AgentUsageBrowserImport.buildMultiSourceReportData({
+              sources: combinedSources,
+              generatedAt: new Date()
+            });
+            rawEvents = reportData.events;
+            
+            // Set shared view state
+            $('sharedViewBanner').style.display = 'flex';
+            $('sharedReportTitle').textContent = data.name || '共享合并报告';
+            
+            // Force redraw charts and stats
+            hideEmptyState();
+            initCharts();
+            updateDashboard();
+          } else {
+            showEmptyState('加载共享报告失败，可能该链接已被删除或失效。', 'error');
+          }
+        } catch (e) {
+          showEmptyState('获取共享数据网络请求出错，请重试！', 'error');
+        }
+      }
+      
+      function showEmptyState(msg, type = 'error') {
+        const node = $('emptyState');
+        const textNode = $('emptyStateText');
+        if (!node) return;
+        node.removeAttribute('hidden');
+        if (textNode) textNode.textContent = msg;
+        
+        // Hide metrics and charts
+        document.querySelectorAll('.metrics, .grid-2, .grid-3').forEach(el => {
+          el.style.display = 'none';
+        });
+      }
+      
+      function hideEmptyState() {
+        const node = $('emptyState');
+        if (!node) return;
+        node.setAttribute('hidden', 'true');
+        
+        // Restore metrics and charts layout
+        document.querySelectorAll('.metrics').forEach(el => {
+          el.style.display = 'grid';
+        });
+        document.querySelectorAll('.grid-2, .grid-3').forEach(el => {
+          el.style.display = 'grid';
+        });
+      }
+      
+      async function checkRouting() {
+        const hash = window.location.hash;
+        if (hash.startsWith('#/share/')) {
+          const shareId = hash.substring(8);
+          await loadSharedView(shareId);
+        } else {
+          // Exit shared view
+          $('sharedViewBanner').style.display = 'none';
+          $('browserImportPanel').style.display = 'grid';
+          
+          if (window.originalLocalReportData) {
+            reportData = window.originalLocalReportData.reportData;
+            rawEvents = window.originalLocalReportData.rawEvents;
+            window.originalLocalReportData = null;
+            
+            if (rawEvents.length === 0) {
+              showEmptyState(i18n[currentLang].emptyData);
+            } else {
+              hideEmptyState();
+              initCharts();
+              updateDashboard();
+            }
+          }
+        }
+      }
+      
+      $('exitSharedView')?.addEventListener('click', () => {
+        window.location.hash = '';
+        checkRouting();
+      });
+
+      // Helper functions
+      function escapeHtml(str) {
+        if (!str) return '';
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+      
+      // Init
+      window.addEventListener('hashchange', checkRouting);
+      checkRouting(); // check on startup
+    }
+
+    initCloudFeatures();
+
+    applyI18n();
+    initControls();
+
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+
+    if (!reportData) {
+      showEmptyState(i18n[currentLang].missingData);
+    } else if (rawEvents.length === 0) {
+      showEmptyState(i18n[currentLang].emptyData);
+    } else if (!window.echarts) {
+      showEmptyState(i18n[currentLang].missingCharts);
+    } else {
+      initCharts();
+      updateDashboard();
+    }
+  </script>
+</body>
+</html>
